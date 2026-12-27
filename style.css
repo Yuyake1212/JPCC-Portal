@@ -169,3 +169,24 @@ body[data-theme="dark"] .post-ok{border-color:#45546a;color:#bdc8d8}
 body[data-theme="dark"] .post-ok>span{background:#344257;color:#d3dceb}
 body[data-theme="dark"] .post-ok.is-active{background:#243a60;border-color:#668bd0;color:#dce8ff}
 body[data-theme="dark"] .post-ok.is-active>span{background:#83aaff;color:#172235}
+
+
+/* Administrator mode: keep management controls out of the way by default */
+.admin-mode-toggle{border:1px solid var(--line);border-radius:10px;padding:9px 13px;background:var(--panel);color:var(--muted);font-size:11px;font-weight:700;white-space:nowrap}
+.admin-mode-toggle.active{border-color:var(--accent);background:#7ce4c116;color:var(--accent)}
+body:not(.admin-mode) .admin-form,body:not(.admin-mode) .admin-mode-control{display:none!important}
+body.admin-mode .admin-form{display:flex!important}
+.action-menu{position:relative;flex:0 0 auto}
+.action-menu>summary{list-style:none;display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--muted);font-size:19px;line-height:1;cursor:pointer}
+.action-menu>summary::-webkit-details-marker{display:none}
+.action-menu[open]>summary{border-color:var(--accent);color:var(--accent)}
+.action-menu-items{position:absolute;z-index:4;right:0;top:calc(100% + 5px);min-width:126px;padding:5px;display:grid;gap:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 12px 28px #0003}
+.action-menu-items button{width:100%;padding:8px 10px;border:0;border-radius:7px;background:transparent;color:var(--text);text-align:left;font-size:11px}
+.action-menu-items button:hover{background:#7ce4c116}
+.action-menu-items button.danger{color:var(--danger)}
+.channel-entry{display:flex;align-items:center;gap:5px;min-width:0}
+.channel-entry .channel-item{flex:1;min-width:0}
+.channel-action-menu{margin-right:2px}
+.post-action-menu{margin-left:auto}
+.member-actions{display:flex;align-items:center;gap:6px}
+@media(max-width:800px){.welcome-row .admin-mode-toggle{align-self:flex-start}}
