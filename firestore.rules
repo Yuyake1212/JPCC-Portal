@@ -215,7 +215,22 @@ service cloud.firestore {
         request.resource.data.createdAt == request.time;
 
       allow read: if isApproved();
-      allow update, delete: if isAdmin();
+      allow update: if isApproved() &&
+        (isAdmin() || resource.data.uid == request.auth.uid) &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['eventName', 'date', 'rank']) &&
+        request.resource.data.eventName is string &&
+        request.resource.data.eventName.size() > 0 &&
+        request.resource.data.eventName.size() <= 80 &&
+        validDate(request.resource.data.date) &&
+        request.resource.data.rank is string &&
+        request.resource.data.rank.size() > 0 &&
+        request.resource.data.rank.size() <= 60 &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.memberName == resource.data.memberName &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isApproved() &&
+        (isAdmin() || resource.data.uid == request.auth.uid);
     }
 
     match /schedules/{id} {
@@ -292,13 +307,23 @@ service cloud.firestore {
         request.resource.data.createdAt == request.time &&
         request.resource.data.comments is list &&
         request.resource.data.comments.size() == 0;
-      allow update: if isApproved() &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments', 'lastCommentAt']) &&
-        request.resource.data.comments is list &&
-        request.resource.data.comments.size() == resource.data.comments.size() + 1 &&
-        request.resource.data.comments.hasAll(resource.data.comments) &&
-        request.resource.data.comments.size() <= 50 &&
-        request.resource.data.lastCommentAt == request.time;
+      allow update: if isApproved() && (
+        (
+          (isAdmin() || resource.data.authorUid == request.auth.uid) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body']) &&
+          request.resource.data.body is string &&
+          request.resource.data.body.size() > 0 &&
+          request.resource.data.body.size() <= 2000
+        ) ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments', 'lastCommentAt']) &&
+          request.resource.data.comments is list &&
+          request.resource.data.comments.size() == resource.data.comments.size() + 1 &&
+          request.resource.data.comments.hasAll(resource.data.comments) &&
+          request.resource.data.comments.size() <= 50 &&
+          request.resource.data.lastCommentAt == request.time
+        )
+      );
       allow delete: if isAdmin() ||
         (isApproved() && resource.data.authorUid == request.auth.uid);
     }
