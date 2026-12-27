@@ -77,6 +77,7 @@
         <button class="tab" data-panel="results"><span class="tab-icon">★</span>大会実績</button>
         <button class="tab" data-panel="schedule"><span class="tab-icon">▣</span>予定</button>
         <button class="tab" data-panel="bulletin"><span class="tab-icon">▤</span>掲示板</button>
+        <button class="tab leader-only hidden" data-panel="reports"><span class="tab-icon">▧</span>活動報告</button>
         <button class="tab admin-only hidden" data-panel="admin"><span class="tab-icon">⚙</span>管理<span id="admin-pending-badge" class="admin-pending-badge hidden">0</span></button>
       </nav>
       <section id="panel-home" class="panel">
@@ -130,6 +131,10 @@
           <div class="surface bulletin-main"><div id="bulletin-posts" class="bulletin-posts"><div class="empty-state">チャネルを選択してください。</div></div><form id="bulletin-post-form" class="bulletin-compose"><label for="bulletin-post-body">新しい投稿</label><textarea id="bulletin-post-body" maxlength="2000" rows="3" placeholder="部員みんなに共有したいことを書きましょう..." required></textarea><button class="btn btn-primary" type="submit">投稿する</button></form></div>
         </div>
       </section>
+      <section id="panel-reports" class="panel hidden">
+        <div class="section-head"><div><span class="eyebrow">LEADER WORKSPACE</span><h2>活動報告</h2><p>班長専用のGoogleフォームです。入力内容の送信・管理はGoogleフォーム側で行います。</p></div></div>
+        <div class="surface activity-form-surface"><div class="activity-form-heading"><div><span class="eyebrow">ACTIVITY REPORT</span><h3>活動報告フォーム</h3><p id="activity-leader-label">読み込み中...</p></div><a id="activity-form-link" class="muted-button" href="https://docs.google.com/forms/d/1_fkB2vGFbLaOuFqBZKS9yTSi2JKAU2_B_p9-Jvxf6LM/viewform" target="_blank" rel="noopener noreferrer">別タブで開く ↗</a></div><iframe id="activity-form-frame" class="activity-form-frame" title="活動報告 Google フォーム" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="https://docs.google.com/forms/d/1_fkB2vGFbLaOuFqBZKS9yTSi2JKAU2_B_p9-Jvxf6LM/viewform?embedded=true"></iframe><p class="fineprint">フォームが表示されない場合は「別タブで開く」を使用してください。</p></div>
+      </section>
       <section id="panel-profile" class="panel hidden">
         <div class="section-head"><div><span class="eyebrow">MY ACCOUNT</span><h2>プロフィール</h2><p>あなたのアカウント情報と、部活動プロフィールを確認できます。</p></div><button id="my-profile-edit" class="btn btn-primary" type="button">プロフィールを編集</button></div>
         <div class="profile-overview">
@@ -173,6 +178,7 @@
         <label>部活内の役職<select id="edit-position" required><option>部長</option><option>副部長</option><option>部員</option></select></label>
         <label>メイン活動班<select id="edit-main-team" required><option>プログラミング</option><option>イラスト</option><option>動画編集</option><option>音楽</option><option>RPG</option><option>未設定</option></select></label>
         <label>掛け持ち・その他の活動<input id="edit-other-teams" maxlength="120" placeholder="任意"></label>
+        <label id="edit-leader-team-field" class="admin-only hidden">班長の班（管理者のみ設定）<input id="edit-leader-team" maxlength="20" placeholder="例：1班（空欄なら班長ではない）"></label>
         <button class="btn btn-primary" type="submit">プロフィールを保存</button>
       </form>
     </section>
