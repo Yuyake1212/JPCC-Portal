@@ -322,6 +322,21 @@ service cloud.firestore {
           request.resource.data.comments.hasAll(resource.data.comments) &&
           request.resource.data.comments.size() <= 50 &&
           request.resource.data.lastCommentAt == request.time
+        ) ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['okBy']) &&
+          request.resource.data.okBy is list &&
+          request.resource.data.okBy.size() <= 100 &&
+          (
+            (
+              request.resource.data.okBy.toSet().difference(resource.data.get('okBy', []).toSet()).size() == 1 &&
+              request.resource.data.okBy.toSet().difference(resource.data.get('okBy', []).toSet()).hasAll([request.auth.uid])
+            ) ||
+            (
+              resource.data.get('okBy', []).toSet().difference(request.resource.data.okBy.toSet()).size() == 1 &&
+              resource.data.get('okBy', []).toSet().difference(request.resource.data.okBy.toSet()).hasAll([request.auth.uid])
+            )
+          )
         )
       );
       allow delete: if isAdmin() ||
