@@ -213,7 +213,7 @@ async function editResult(id){
   const eventName=prompt("大会名",data.eventName);if(eventName===null)return;
   const date=prompt("開催日（YYYY-MM-DD）",data.date);if(date===null)return;
   const rank=prompt("結果",data.rank);if(rank===null)return;
-  if(!eventName.trim()||eventName.trim().length>80||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!rank.trim()||rank.trim().length>60)return toast("入力内容を確認してください。");
+  if(!eventName.trim()||eventName.trim().length>80||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!rank.trim()||rank.trim().length>60)return toast("入力内容を確認してください。");
   try{await updateDoc(ref,{eventName:eventName.trim(),date,rank:rank.trim()});toast("大会実績を更新しました。");await loadResults();}
   catch(err){console.error(err);toast(errorText(err));}
 }
