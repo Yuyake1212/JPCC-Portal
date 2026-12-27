@@ -14,7 +14,19 @@
   <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
   <header class="topbar">
     <a class="brand" href="#"><span class="brand-mark">J</span><span>JPCC<span class="brand-light">·PORTAL</span><small>PC CLUB MANAGEMENT</small></span></a>
-    <div id="top-user" class="top-user hidden"></div>
+    <div id="top-user" class="top-user hidden">
+      <button id="user-menu-trigger" class="user-menu-trigger" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="user-menu">
+        <span class="user-avatar" id="user-avatar">M</span>
+        <span class="user-menu-identity"><strong id="top-user-name">メンバー</strong><small id="top-user-role">CLUB MEMBER</small></span>
+        <span class="user-menu-chevron" aria-hidden="true">⌄</span>
+      </button>
+      <div id="user-menu" class="user-menu hidden">
+        <button type="button" data-user-action="profile"><span>◎</span><span><strong>プロフィール</strong><small>アカウント情報を確認</small></span></button>
+        <button type="button" data-user-action="settings"><span>⚙</span><span><strong>設定</strong><small>テーマ・表示を変更</small></span></button>
+        <div class="user-menu-divider"></div>
+        <button type="button" class="user-menu-logout" data-user-action="logout"><span>↪</span><span><strong>ログアウト</strong><small>アカウントから退出</small></span></button>
+      </div>
+    </div>
   </header>
   <main class="shell">
     <section id="auth-view" class="auth-layout">
@@ -60,7 +72,12 @@
     <section id="portal-view" class="hidden">
       <div class="welcome-row"><div><span class="eyebrow">YOUR CLUB WORKSPACE</span><h1>おかえりなさい、<span id="welcome-name">部員</span>さん。</h1><p>今日の活動と、部活の最新情報を確認しましょう。</p></div><div class="date-chip" id="today-label"></div><button id="admin-mode-toggle" class="admin-mode-toggle hidden" type="button" aria-pressed="false">管理モード OFF</button></div>
       <nav class="tabs" aria-label="メインメニュー">
-        <button class="tab active" data-panel="attendance">出欠</button><button class="tab" data-panel="home">概要</button><button class="tab" data-panel="results">大会実績</button><button class="tab" data-panel="schedule">予定</button><button class="tab" data-panel="bulletin">掲示板</button><button class="tab" data-panel="profile">プロフィール</button><button class="tab" data-panel="settings">設定</button><button class="tab admin-only hidden" data-panel="admin">管理</button>
+        <button class="tab active" data-panel="attendance"><span class="tab-icon">▦</span>出欠</button>
+        <button class="tab" data-panel="home"><span class="tab-icon">⌂</span>概要</button>
+        <button class="tab" data-panel="results"><span class="tab-icon">★</span>大会実績</button>
+        <button class="tab" data-panel="schedule"><span class="tab-icon">▣</span>予定</button>
+        <button class="tab" data-panel="bulletin"><span class="tab-icon">▤</span>掲示板</button>
+        <button class="tab admin-only hidden" data-panel="admin"><span class="tab-icon">⚙</span>管理</button>
       </nav>
       <section id="panel-home" class="panel">
         <div class="section-head"><div><span class="eyebrow">OVERVIEW</span><h2>部活ダッシュボード</h2></div><span class="live-label"><i></i> CONNECTED</span></div>
@@ -134,7 +151,7 @@
         <div class="admin-grid"><article class="surface"><div class="surface-head"><h3>承認待ち</h3><span id="pending-count" class="count-pill">0</span></div><div id="pending-list" class="list-area"></div></article><article class="surface admin-flow-note"><span class="eyebrow">MEMBER ONBOARDING</span><h3>部員の登録方法</h3><p>通常は部員本人に仮登録してもらい、ここで申請内容を確認して承認してください。個別登録が必要な場合は、管理者に相談して運用します。</p></article></div>
         <article class="surface admin-members"><div class="surface-head"><h3>登録メンバー</h3></div><div id="members-list" class="list-area"></div></article>
       </section>
-      <footer class="portal-footer"><span>JPCC-PORTAL / PC CLUB MANAGEMENT</span><button id="logout-btn" class="text-button">ログアウト ↗</button></footer>
+      <footer class="portal-footer"><span>JPCC-PORTAL / PC CLUB MANAGEMENT</span><span>CLUB WORKSPACE</span></footer>
     </section>
     <section id="profile-edit-view" class="profile-edit-backdrop hidden" aria-label="プロフィールタグ編集">
       <form id="profile-edit-form" class="profile-edit-card">
