@@ -35,7 +35,7 @@ service cloud.firestore {
         request.resource.data.clubPosition in ['部長','副部長','部員'] &&
         request.resource.data.mainTeam in ['プログラミング','イラスト','動画編集','音楽','RPG'] &&
         request.resource.data.otherTeams is string && request.resource.data.otherTeams.size() <= 120 &&
-        request.resource.data.realName == '' &&
+        request.resource.data.realName is string && request.resource.data.realName.size() > 0 && request.resource.data.realName.size() <= 50 &&
         request.resource.data.role == 'member' &&
         request.resource.data.status == 'pending' &&
         request.auth.token.email == request.resource.data.username + '@jpcc-portal.firebaseapp.com';
