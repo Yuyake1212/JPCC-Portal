@@ -79,7 +79,9 @@ function renderPosts(){
   const cards=rows.map(p=>{
     const comments=(p.comments||[]).map(c=>'<div class="bulletin-comment"><strong>'+safe(c.authorName)+'</strong><span>'+safe(c.body)+'</span></div>').join("");
     const time=p.createdAt?.toDate?new Intl.DateTimeFormat("ja-JP",{dateStyle:"medium",timeStyle:"short"}).format(p.createdAt.toDate()):"投稿直後";
-    return '<article class="bulletin-post"><header><strong>'+safe(p.authorName)+'</strong><time>'+time+'</time></header><p>'+safe(p.body).replace(/\n/g,"<br>")+'</p><div class="bulletin-comments">'+comments+'</div><form class="bulletin-reply" data-comment-form="'+safe(p.id)+'"><input name="comment" maxlength="500" required placeholder="コメントを追加..."><button type="submit">返信</button></form></article>';
+    const editable=profileRef.role==="admin"||p.authorUid===profileRef.uid;
+    const actions=editable?'<div class="post-actions"><button type="button" class="channel-manage" data-post-edit="'+safe(p.id)+'">編集</button><button type="button" class="channel-manage channel-remove" data-post-delete="'+safe(p.id)+'">削除</button></div>':"";
+    return '<article class="bulletin-post"><header><div><strong>'+safe(p.authorName)+'</strong><time>'+time+'</time></div>'+actions+'</header><p>'+safe(p.body).replace(/\n/g,"<br>")+'</p><div class="bulletin-comments">'+comments+'</div><form class="bulletin-reply" data-comment-form="'+safe(p.id)+'"><input name="comment" maxlength="500" required placeholder="コメントを追加..."><button type="submit">返信</button></form></article>';
   }).join("");
   $("bulletin-posts").innerHTML=
     '<div class="bulletin-toolbar"><button type="button" id="bulletin-refresh" class="muted-button">更新</button><span class="eyebrow">最新 '+rows.length+' 件を表示</span></div>'+
@@ -87,6 +89,21 @@ function renderPosts(){
     (state.hasMore?'<div class="bulletin-more-wrap"><button type="button" id="bulletin-more" class="muted-button">もっと見る（＋20件）</button></div>':'');
   $("bulletin-refresh").addEventListener("click",async()=>{await loadPosts(activeChannel,true);await refreshUnreadFromServer();renderChannelList();});
   const more=$("bulletin-more");if(more)more.addEventListener("click",()=>loadMorePosts(activeChannel));
+  $("bulletin-posts").querySelectorAll("[data-post-edit]").forEach(button=>button.addEventListener("click",async()=>{
+    const postId=button.dataset.postEdit,item=state.posts.find(p=>p.id===postId);if(!item)return;
+    if(profileRef.role!=="admin"&&item.authorUid!==profileRef.uid)return showToast("編集権限がありません。");
+    const body=prompt("投稿内容を編集",item.body);if(body===null)return;
+    if(!body.trim()||body.trim().length>2000)return showToast("投稿は1〜2000文字で入力してください。");
+    try{await updateDoc(doc(dbRef,"posts",postId),{body:body.trim()});item.body=body.trim();renderPosts();showToast("投稿を更新しました。");}
+    catch(err){console.error(err);showToast("投稿を更新できませんでした。");}
+  }));
+  $("bulletin-posts").querySelectorAll("[data-post-delete]").forEach(button=>button.addEventListener("click",async()=>{
+    const postId=button.dataset.postDelete,item=state.posts.find(p=>p.id===postId);if(!item)return;
+    if(profileRef.role!=="admin"&&item.authorUid!==profileRef.uid)return showToast("削除権限がありません。");
+    if(!confirm("この投稿を削除しますか？コメントも含めて削除されます。"))return;
+    try{await deleteDoc(doc(dbRef,"posts",postId));state.posts=state.posts.filter(p=>p.id!==postId);renderPosts();renderChannelList();showToast("投稿を削除しました。");}
+    catch(err){console.error(err);showToast("投稿を削除できませんでした。");}
+  }));
   $("bulletin-posts").querySelectorAll("[data-comment-form]").forEach(form=>form.addEventListener("submit",async e=>{
     e.preventDefault();const input=form.querySelector("input");const body=input.value.trim();if(!body||body.length>500)return;
     const postId=form.dataset.commentForm;

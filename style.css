@@ -149,3 +149,9 @@ body[data-theme="dark"] .channel-manage{background:#172235;border-color:#344257;
 .bulletin-reply input{min-width:0;flex:1;height:34px;border:1px solid var(--line);border-radius:7px;padding:0 10px;background:var(--panel);color:var(--text);font:inherit;font-size:11px}
 .bulletin-reply button{border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--accent);font-size:10px;padding:0 11px}
 body[data-theme="dark"] .bulletin-comment{background:#202d40}
+
+/* Owner/admin edit and delete controls */
+.record-actions,.post-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.bulletin-post header>div:first-child{display:grid;gap:4px}
+.bulletin-post header time{display:block}
+@media(max-width:560px){.record-actions{width:100%;justify-content:flex-end}.bulletin-post header{flex-direction:row;align-items:center}}
