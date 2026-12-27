@@ -185,7 +185,7 @@ async function loadAttendance(){
   try{
     const date=$("attendance-date").value||localDateValue();
     if(!$("attendance-date").value)$("attendance-date").value=date;
-    if(attendanceGradeFilter===null)attendanceGradeFilter=["1年生","2年生","3年生"].includes(currentProfile.grade)?currentProfile.grade:"all";
+    if(attendanceGradeFilter===null)attendanceGradeFilter="mine";
     await syncAttendanceDirectory();
     const [membersSnap,recordsSnap]=await Promise.all([
       getDocs(collection(db,"memberDirectory")),
@@ -200,12 +200,14 @@ async function loadAttendance(){
       const order={"1年生":1,"2年生":2,"3年生":3,"未設定":4};
       return (order[a.grade]||9)-(order[b.grade]||9)||String(a.realName).localeCompare(String(b.realName),"ja");
     });
-    const gradeTabs=[["all","全学年"],["1年生","1年"],["2年生","2年"],["3年生","3年"]];
+    const gradeTabs=[["all","全学年"],["mine","自分の学年"]];
     $("attendance-grade-tabs").innerHTML=gradeTabs.map(([value,label])=>`<button type="button" class="attendance-grade-tab ${attendanceGradeFilter===value?"active":""}" data-attendance-grade="${value}">${label}</button>`).join("");
-    const filtered=attendanceGradeFilter==="all"?attendanceMembers:attendanceMembers.filter(m=>m.grade===attendanceGradeFilter);
-    const visible=filtered.length?filtered:attendanceMembers.filter(m=>m.uid===currentProfile.uid);
+    const filtered=attendanceGradeFilter==="all"
+      ?attendanceMembers
+      :attendanceMembers.filter(m=>m.uid===currentProfile.uid||(currentProfile.grade&&m.grade===currentProfile.grade));
+    const visible=[...filtered].sort((a,b)=>a.uid===currentProfile.uid?-1:b.uid===currentProfile.uid?1:0);
     const counts={present:0,absent:0,pending:0};
-    attendanceMembers.forEach(m=>{
+    visible.forEach(m=>{
       const st=records.get(m.uid)?.status||"未入力";
       if(st==="出席")counts.present++;else if(st==="欠席")counts.absent++;else counts.pending++;
     });
@@ -251,8 +253,63 @@ async function loadResults(){
     $("results-list").querySelectorAll("[data-result-delete]").forEach(b=>b.addEventListener("click",()=>deleteResult(b.dataset.resultDelete)));
   }catch(e){console.error(e);toast("大会実績を読み込めませんでした。");}
 }
-$("schedule-form").addEventListener("submit",async e=>{e.preventDefault();if(currentProfile.role!=="admin"||!adminMode)return toast("管理モードをONにしてください。");try{await addDoc(collection(db,"schedules"),{title:$("schedule-title").value.trim(),date:$("schedule-date").value,type:$("schedule-type").value,note:$("schedule-note").value.trim(),createdBy:currentProfile.uid,createdAt:serverTimestamp()});$("schedule-form").reset();toast("予定を追加しました");loadSchedule();}catch(err){console.error(err);toast(errorText(err));}});
-async function loadSchedule(){try{const rows=await getRows("schedules","date");renderRows("schedule-list",rows,"予定はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.title)}</strong><small>${safe(r.note||"詳細なし")}</small></div><div class="list-meta"><span class="tag">${safe(r.type)}</span><br>${dateText(r.date)}</div></div>`);}catch(e){console.error(e);}}
+let scheduleRows=[];
+let scheduleMonth=new Date();
+scheduleMonth.setDate(1);
+let scheduleSelectedDate=localDateValue();
+function monthKey(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}`;}
+function renderScheduleCalendar(){
+  const year=scheduleMonth.getFullYear(),month=scheduleMonth.getMonth();
+  $("schedule-month-label").textContent=new Intl.DateTimeFormat("ja-JP",{year:"numeric",month:"long"}).format(scheduleMonth);
+  const firstDay=new Date(year,month,1).getDay();
+  const daysInMonth=new Date(year,month+1,0).getDate();
+  const today=localDateValue();
+  const byDate=new Map();
+  scheduleRows.forEach(row=>{if(!byDate.has(row.date))byDate.set(row.date,[]);byDate.get(row.date).push(row);});
+  const cells=[];
+  for(let i=0;i<firstDay;i++)cells.push('<div class="calendar-day is-empty" aria-hidden="true"></div>');
+  for(let day=1;day<=daysInMonth;day++){
+    const date=`${year}-${String(month+1).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+    const events=byDate.get(date)||[];
+    cells.push(`<button type="button" class="calendar-day ${date===today?"is-today":""} ${date===scheduleSelectedDate?"is-selected":""}" data-calendar-date="${date}" aria-label="${date}、予定${events.length}件"><span class="calendar-day-number">${day}</span>${events.length?`<span class="calendar-event-count">${events.length}件</span>`:""}</button>`);
+  }
+  $("schedule-calendar").innerHTML=cells.join("");
+  $("schedule-calendar").querySelectorAll("[data-calendar-date]").forEach(button=>button.addEventListener("click",()=>{
+    scheduleSelectedDate=button.dataset.calendarDate;
+    renderScheduleCalendar();
+    renderSelectedSchedule();
+  }));
+  renderSelectedSchedule();
+}
+function renderSelectedSchedule(){
+  $("schedule-selected-label").textContent=dateText(scheduleSelectedDate);
+  const rows=scheduleRows.filter(row=>row.date===scheduleSelectedDate);
+  renderRows("schedule-selected-events",rows,"この日の予定はありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.title)}</strong><small>${safe(r.note||"詳細なし")}</small></div><div class="list-meta"><span class="tag">${safe(r.type||"予定")}</span></div></div>`);
+}
+$("schedule-prev-month").addEventListener("click",()=>{scheduleMonth=new Date(scheduleMonth.getFullYear(),scheduleMonth.getMonth()-1,1);loadSchedule();});
+$("schedule-next-month").addEventListener("click",()=>{scheduleMonth=new Date(scheduleMonth.getFullYear(),scheduleMonth.getMonth()+1,1);loadSchedule();});
+$("schedule-today").addEventListener("click",()=>{scheduleMonth=new Date();scheduleMonth.setDate(1);scheduleSelectedDate=localDateValue();loadSchedule();});
+$("schedule-form").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const title=$("schedule-title").value.trim(),date=$("schedule-date").value,note=$("schedule-note").value.trim();
+  if(!title||!date)return toast("予定名と日付を入力してください。");
+  try{
+    await addDoc(collection(db,"schedules"),{title,date,type:$("schedule-type").value,note,createdBy:currentProfile.uid,createdAt:serverTimestamp()});
+    $("schedule-form").reset();
+    scheduleSelectedDate=date;
+    scheduleMonth=new Date(Number(date.slice(0,4)),Number(date.slice(5,7))-1,1);
+    toast("予定を追加しました。");
+    await loadSchedule();
+  }catch(err){console.error(err);toast(errorText(err));}
+});
+async function loadSchedule(){
+  try{
+    const rows=await getRows("schedules","date",300);
+    scheduleRows=rows.sort((a,b)=>a.date.localeCompare(b.date));
+    renderScheduleCalendar();
+    renderRows("schedule-list",scheduleRows,"予定はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.title)}</strong><small>${safe(r.note||"詳細なし")}</small></div><div class="list-meta"><span class="tag">${safe(r.type||"予定")}</span><br>${dateText(r.date)}</div></div>`);
+  }catch(e){console.error(e);$("schedule-calendar").innerHTML='<div class="empty-state">カレンダーを読み込めませんでした。</div>';toast("予定を読み込めませんでした。");}
+}
 
 async function loadAdmin(){if(currentProfile.role!=="admin")return;try{const [pending,users]=await Promise.all([getDocs(query(collection(db,"users"),where("status","==","pending"))),getDocs(collection(db,"users"))]);pendingMembers=pending.docs.map(d=>({uid:d.id,...d.data()}));const p=pendingMembers;allMembers=users.docs.map(d=>({uid:d.id,...d.data()})).filter(member=>member.status==="approved");$("pending-count").textContent=p.length;renderRows("pending-list",p,"承認待ちの申請はありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.realName||"本名未入力")} <span class="tag">@${safe(r.username)}</span></strong><div class="member-tags"><span class="tag">${safe(r.grade||"学年未設定")}</span><span class="tag">${safe(r.clubPosition||"役職未設定")}</span><span class="tag">${safe(r.mainTeam||"班未設定")}</span></div><small>掛け持ち：${safe(r.otherTeams||"なし")} · 仮登録</small></div><button class="muted-button admin-mode-control" data-approve="${safe(r.uid)}">確認・承認</button></div>`);renderRows("members-list",allMembers,"登録メンバーはまだいません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.realName||"未承認")} <span class="tag">${safe(r.role==="admin"?"システム管理者":"メンバー")}</span></strong><div class="member-tags"><span class="tag">${safe(r.grade||"学年未設定")}</span><span class="tag">${safe(r.clubPosition||"役職未設定")}</span><span class="tag">${safe(r.mainTeam||"班未設定")}</span></div><small>@${safe(r.username)} · ${safe(r.status)} · 掛け持ち：${safe(r.otherTeams||"なし")}</small></div><div class="member-actions">${r.uid!==currentProfile.uid? `<details class="action-menu admin-mode-control"><summary aria-label="部員の操作">…</summary><div class="action-menu-items"><button type="button" data-profile-edit="${safe(r.uid)}">タグ編集</button><button type="button" data-role="${safe(r.uid)}" data-next="${r.role==="admin"?"member":"admin"}">${r.role==="admin"?"管理者権限を解除":"管理者にする"}</button></div></details>`:"<span class='list-meta'>あなた</span>"}</div></div>`);document.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",()=>approveMember(b.dataset.approve)));document.querySelectorAll("[data-role]").forEach(b=>b.addEventListener("click",()=>changeRole(b.dataset.role,b.dataset.next)));document.querySelectorAll("[data-profile-edit]").forEach(b=>b.addEventListener("click",()=>openProfileEditor(b.dataset.profileEdit)));}catch(e){console.error(e);toast("管理データを取得できません。");}}
 async function approveMember(uid){const m=pendingMembers.find(x=>x.uid===uid);if(!m)return toast("申請情報が見つかりません。管理画面を再読み込みしてください。");let realName=(m.realName||"").trim();if(!realName){realName=prompt("旧形式の申請です。本名を入力してください。")?.trim()||"";if(!realName)return;}if(!confirm(`${realName}（@${m.username}）を承認しますか？`))return;try{await updateDoc(doc(db,"users",uid),{realName,status:"approved"});toast(realName+" さんを承認しました");loadAdmin();}catch(e){console.error(e);toast(errorText(e));}}

@@ -83,7 +83,13 @@
       </section>
       <section id="panel-schedule" class="panel hidden">
         <div class="section-head"><div><span class="eyebrow">SCHEDULE</span><h2>スケジュール</h2><p>練習・大会・イベントの日程を確認します。</p></div></div>
-        <form id="schedule-form" class="inline-form admin-form"><label>予定名<input id="schedule-title" required maxlength="80" placeholder="例：校内発表会"></label><label>日付<input id="schedule-date" type="date" required></label><label>種類<select id="schedule-type"><option>練習</option><option>大会</option><option>イベント</option><option>その他</option></select></label><label class="grow">詳細<input id="schedule-note" maxlength="160" placeholder="場所・集合時間など"></label><button class="btn btn-primary" type="submit">予定を追加</button></form>
+        <form id="schedule-form" class="inline-form schedule-form"><label>予定名<input id="schedule-title" required maxlength="80" placeholder="例：校内発表会"></label><label>日付<input id="schedule-date" type="date" required></label><label>種類<select id="schedule-type"><option>練習</option><option>大会</option><option>イベント</option><option>その他</option></select></label><label class="grow">詳細<input id="schedule-note" maxlength="160" placeholder="場所・集合時間など"></label><button class="btn btn-primary" type="submit">予定を追加</button><p class="schedule-form-note">承認済みの部員なら誰でも追加できます。</p></form>
+        <article class="surface schedule-calendar-surface">
+          <div class="schedule-calendar-heading"><div><span class="eyebrow">MONTH VIEW</span><h3 id="schedule-month-label">----</h3></div><div class="calendar-controls"><button id="schedule-prev-month" type="button" aria-label="前の月">←</button><button id="schedule-today" type="button">今月</button><button id="schedule-next-month" type="button" aria-label="次の月">→</button></div></div>
+          <div class="schedule-calendar-weekdays" aria-hidden="true"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
+          <div id="schedule-calendar" class="schedule-calendar" aria-label="予定カレンダー"></div>
+          <div class="schedule-selected-day"><div class="surface-head"><h3 id="schedule-selected-label">日付を選択</h3></div><div id="schedule-selected-events" class="list-area"></div></div>
+        </article>
         <div class="surface"><div class="surface-head"><h3>予定一覧</h3></div><div id="schedule-list" class="list-area"></div></div>
       </section>
       <section id="panel-bulletin" class="panel hidden">
