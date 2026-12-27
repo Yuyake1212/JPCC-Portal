@@ -65,9 +65,16 @@
         <div class="content-grid"><article class="surface"><div class="surface-head"><h3>直近の予定</h3><button class="text-button" data-go="schedule">すべて見る →</button></div><div id="home-events" class="empty-state">予定を読み込んでいます...</div></article><article class="surface"><div class="surface-head"><h3>最近の大会実績</h3><button class="text-button" data-go="results">すべて見る →</button></div><div id="home-results" class="empty-state">実績を読み込んでいます...</div></article></div>
       </section>
       <section id="panel-attendance" class="panel hidden">
-        <div class="section-head"><div><span class="eyebrow">ATTENDANCE</span><h2>出欠管理</h2><p>活動日ごとの出欠を記録します。</p></div></div>
-        <form id="attendance-form" class="inline-form"><label>活動日<input id="attendance-date" type="date" required></label><label>出欠<select id="attendance-status"><option value="出席">出席</option><option value="欠席">欠席</option><option value="遅刻">遅刻</option><option value="早退">早退</option></select></label><label class="grow">連絡・メモ<input id="attendance-note" maxlength="120" placeholder="任意"></label><button class="btn btn-primary" type="submit">記録する</button></form>
-        <div class="surface"><div class="surface-head"><h3>自分の出欠履歴</h3></div><div id="attendance-list" class="list-area"></div></div>
+        <div class="section-head"><div><span class="eyebrow">ATTENDANCE</span><h2>出欠管理</h2><p>日付を選び、自分の出欠を入力できます。他の部員の状況と時間も確認できます。</p></div></div>
+        <div class="attendance-toolbar">
+          <label>活動日<input id="attendance-date" type="date" required></label>
+          <div id="attendance-grade-tabs" class="attendance-grade-tabs" aria-label="学年別表示"></div>
+        </div>
+        <div id="attendance-summary" class="attendance-summary"></div>
+        <div class="surface attendance-surface">
+          <div class="surface-head"><h3>部員の出欠一覧</h3><span class="attendance-hint">自分の名前は先頭に表示</span></div>
+          <div id="attendance-list" class="attendance-list"><div class="empty-state">出欠を読み込んでいます...</div></div>
+        </div>
       </section>
       <section id="panel-results" class="panel hidden">
         <div class="section-head"><div><span class="eyebrow">ACHIEVEMENTS</span><h2>大会実績</h2><p>大会・コンテストの結果を記録します。</p></div></div>
