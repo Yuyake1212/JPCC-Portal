@@ -251,5 +251,58 @@ service cloud.firestore {
 
       allow delete: if isAdmin();
     }
+    // Bulletin channels are visible to approved members; only admins manage them.
+    match /channels/{channelId} {
+      allow read: if isApproved();
+      allow create: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['name', 'description', 'order', 'createdAt', 'createdBy']) &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() > 0 &&
+        request.resource.data.name.size() <= 30 &&
+        request.resource.data.description is string &&
+        request.resource.data.description.size() <= 100 &&
+        request.resource.data.order is int &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.createdBy == request.auth.uid;
+      allow update: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['name', 'description', 'order', 'createdAt', 'createdBy']) &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() > 0 &&
+        request.resource.data.name.size() <= 30 &&
+        request.resource.data.description is string &&
+        request.resource.data.description.size() <= 100 &&
+        request.resource.data.order == resource.data.order &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if isAdmin();
+    }
+
+    match /posts/{postId} {
+      allow read: if isApproved();
+      allow create: if isApproved() &&
+        request.resource.data.keys().hasOnly(['channelId', 'body', 'authorUid', 'authorName', 'createdAt']) &&
+        request.resource.data.channelId is string &&
+        exists(/databases/$(database)/documents/channels/$(request.resource.data.channelId)) &&
+        request.resource.data.body is string &&
+        request.resource.data.body.size() > 0 &&
+        request.resource.data.body.size() <= 2000 &&
+        request.resource.data.authorUid == request.auth.uid &&
+        request.resource.data.authorName ==
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.realName &&
+        request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() ||
+        (isApproved() && resource.data.authorUid == request.auth.uid);
+    }
+
+    match /readStates/{uid}/items/{itemId} {
+      allow read: if isApproved() && request.auth.uid == uid;
+      allow create, update: if isApproved() &&
+        request.auth.uid == uid &&
+        request.resource.data.keys().hasOnly(['lastViewedAt']) &&
+        request.resource.data.lastViewedAt is timestamp;
+      allow delete: if isApproved() && request.auth.uid == uid;
+    }
+
   }
 }
