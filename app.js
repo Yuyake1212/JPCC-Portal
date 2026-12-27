@@ -24,6 +24,7 @@ let pendingMembers = [];
 let provisioning = false;
 let editingProfileUid = null;
 let adminMode = false;
+let attendancePresets = [];
 
 const usernameEmail = (name) => `${name.toLowerCase()}@${firebaseConfig.projectId}.firebaseapp.com`;
 const cleanUsername = (value) => value.trim().toLowerCase();
@@ -31,6 +32,7 @@ const show = (id) => $(id).classList.remove("hidden");
 const hide = (id) => $(id).classList.add("hidden");
 function toast(message) { $("toast").textContent = message; show("toast"); setTimeout(() => hide("toast"), 3000); }
 function authMessage(message, success=false) { $("auth-message").textContent = message; $("auth-message").classList.toggle("success",success); show("auth-message"); }
+function scheduleTypeLabel(value){return value==="練習"?"参加":(value||"予定");}
 function dateText(value) { if (!value) return "日付未設定"; const d = new Date(value + (value.length===10 ? "T00:00:00" : "")); return new Intl.DateTimeFormat("ja-JP",{year:"numeric",month:"short",day:"numeric"}).format(d); }
 function safe(text) { return String(text ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function setPanel(name) { document.querySelectorAll(".tabs .tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===name)); document.querySelectorAll(".panel").forEach(p=>p.classList.add("hidden")); show("panel-"+name); if(["attendance","results","schedule"].includes(name))markPanelRead(name); if(name==="admin") loadAdmin(); if(name==="home") loadDashboard(); if(name==="attendance") loadAttendance(); if(name==="results") loadResults(); if(name==="schedule") loadSchedule(); if(name==="bulletin") renderBulletin(); if(name==="profile") renderMyProfile(); if(name==="settings") loadSettings(); if(name==="profile"||name==="settings")closeUserMenu(); }
@@ -82,7 +84,7 @@ async function loadDashboard(){
     const resultCount=await getDocs(collection(db,"results"));
     $("stat-results").textContent=resultCount.size;
     const ev=events.docs.map(d=>({id:d.id,...d.data()}));
-    renderRows("home-events",ev,"予定はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.title)}</strong><small>${safe(r.type||"予定")} · ${dateText(r.date)}</small></div></div>`);
+    renderRows("home-events",ev,"予定はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.title)}</strong><small>${safe(scheduleTypeLabel(r.type))} · ${dateText(r.date)}</small></div></div>`);
     renderRows("home-results",results,"大会実績はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.eventName)}</strong><small>${safe(r.memberName||"")} · ${dateText(r.date)}</small></div><span class="tag">${safe(r.rank)}</span></div>`);
   }catch(e){
     console.error(e);
@@ -140,6 +142,7 @@ function renderAttendanceMember(member,record){
     </div>
     <div class="attendance-member-controls">
       ${editable?`<label class="attendance-control-label">出欠<select data-attendance-status>${["未入力","出席","欠席"].map(v=>`<option value="${v}" ${status===v?"selected":""}>${v}</option>`).join("")}</select></label>
+      ${own?'<label class="attendance-preset-select-wrap">保存した時間<select class="attendance-preset-select" data-attendance-preset><option value="">直接入力</option>'+attendancePresets.map(p=>'<option value="'+safe(p.id)+'">'+safe(p.name)+'（'+safe(p.startTime)+'〜'+safe(p.endTime)+'）</option>').join("")+'</select></label>':''}
       <div class="attendance-times ${status==="出席"?"":"hidden"}">
         <label>開始<input type="time" data-start-time value="${safe(start)}"></label>
         <label>終了<input type="time" data-end-time value="${safe(end)}"></label>
@@ -184,6 +187,41 @@ async function saveAttendance(uid){
 }
 let attendanceMembers=[];
 let attendanceRecords=new Map();
+function renderAttendancePresetList(){
+  const target=$("attendance-preset-list");
+  if(!attendancePresets.length){target.innerHTML='<span class="attendance-hint">まだ登録されていません。上のフォームからよく使う時間を登録できます。</span>';return;}
+  target.innerHTML=attendancePresets.map(p=>'<div class="attendance-preset-item"><span><strong>'+safe(p.name)+'</strong>　'+safe(p.startTime)+'〜'+safe(p.endTime)+'</span><button type="button" data-preset-edit="'+safe(p.id)+'">編集</button><button type="button" data-preset-delete="'+safe(p.id)+'">削除</button></div>').join("");
+  target.querySelectorAll("[data-preset-edit]").forEach(button=>button.addEventListener("click",async()=>{
+    const p=attendancePresets.find(x=>x.id===button.dataset.presetEdit);if(!p)return;
+    const name=prompt("パターン名",p.name);if(name===null)return;
+    const startTime=prompt("開始時刻（HH:MM）",p.startTime);if(startTime===null)return;
+    const endTime=prompt("終了時刻（HH:MM）",p.endTime);if(endTime===null)return;
+    if(!name.trim()||name.trim().length>20||!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(endTime)||startTime>=endTime)return toast("パターン名と時間を確認してください。");
+    try{await updateDoc(doc(db,"users",currentProfile.uid,"attendancePresets",p.id),{name:name.trim(),startTime,endTime,updatedAt:serverTimestamp()});await loadAttendancePresets();toast("時間パターンを更新しました。");}
+    catch(error){console.error(error);toast(errorText(error));}
+  }));
+  target.querySelectorAll("[data-preset-delete]").forEach(button=>button.addEventListener("click",async()=>{
+    const p=attendancePresets.find(x=>x.id===button.dataset.presetDelete);if(!p||!confirm('「'+p.name+'」を削除しますか？'))return;
+    try{await deleteDoc(doc(db,"users",currentProfile.uid,"attendancePresets",p.id));await loadAttendancePresets();toast("時間パターンを削除しました。");}
+    catch(error){console.error(error);toast(errorText(error));}
+  }));
+}
+async function loadAttendancePresets(){
+  const snap=await getDocs(collection(db,"users",currentProfile.uid,"attendancePresets"));
+  attendancePresets=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ja"));
+  renderAttendancePresetList();
+}
+$("attendance-preset-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const name=$("attendance-preset-name").value.trim(),startTime=$("attendance-preset-start").value,endTime=$("attendance-preset-end").value;
+  if(!name||name.length>20||!startTime||!endTime||startTime>=endTime)return toast("パターン名と時間を確認してください。");
+  if(attendancePresets.length>=30)return toast("時間パターンは最大30件まで登録できます。");
+  try{
+    await addDoc(collection(db,"users",currentProfile.uid,"attendancePresets"),{name,startTime,endTime,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+    $("attendance-preset-form").reset();$("attendance-preset-start").value="09:00";$("attendance-preset-end").value="12:00";
+    await loadAttendancePresets();toast("時間パターンを登録しました。");
+  }catch(error){console.error(error);toast(errorText(error));}
+});
 async function loadAttendance(){
   const target=$("attendance-list");
   target.innerHTML='<div class="empty-state">出欠を読み込んでいます...</div>';
@@ -191,7 +229,7 @@ async function loadAttendance(){
     const date=$("attendance-date").value||localDateValue();
     if(!$("attendance-date").value)$("attendance-date").value=date;
     if(attendanceGradeFilter===null)attendanceGradeFilter=currentProfile.grade||"all";
-    await syncAttendanceDirectory();
+    await Promise.all([syncAttendanceDirectory(),loadAttendancePresets()]);
     const [membersSnap,recordsSnap]=await Promise.all([
       getDocs(collection(db,"memberDirectory")),
       getDocs(query(collection(db,"attendance"),where("date","==",date)))
@@ -221,6 +259,14 @@ async function loadAttendance(){
     target.querySelectorAll("[data-attendance-status]").forEach(select=>select.addEventListener("change",()=>{
       const row=select.closest("[data-attendance-row]");
       row.querySelector(".attendance-times").classList.toggle("hidden",select.value!=="出席");
+    }));
+    target.querySelectorAll("[data-attendance-preset]").forEach(select=>select.addEventListener("change",()=>{
+      const p=attendancePresets.find(x=>x.id===select.value);if(!p)return;
+      const row=select.closest("[data-attendance-row]");
+      row.querySelector("[data-start-time]").value=p.startTime;
+      row.querySelector("[data-end-time]").value=p.endTime;
+      row.querySelector("[data-attendance-status]").value="出席";
+      row.querySelector(".attendance-times").classList.remove("hidden");
     }));
     target.querySelectorAll("[data-attendance-save]").forEach(button=>button.addEventListener("click",()=>saveAttendance(button.dataset.attendanceSave)));
   }catch(e){
