@@ -183,7 +183,8 @@ service cloud.firestore {
         (request.auth.uid == resource.data.uid || isAdmin()) &&
         request.resource.data.uid == resource.data.uid &&
         request.resource.data.memberName == get(/databases/$(database)/documents/users/$(resource.data.uid)).data.realName &&
-        request.resource.data.keys().hasOnly(['uid','memberName','date','status','startTime','endTime','createdAt','updatedAt']) &&
+        request.resource.data.keys().hasOnly(['uid','memberName','date','status','startTime','endTime','createdAt','updatedAt','note']) &&
+        (!request.resource.data.keys().hasAny(['note']) || (request.resource.data.note is string && request.resource.data.note.size() <= 120)) &&
         validDate(request.resource.data.date) &&
         request.resource.data.status in ['未入力','出席','欠席'] &&
         request.resource.data.startTime is string && request.resource.data.endTime is string &&
