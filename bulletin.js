@@ -1,4 +1,4 @@
-import { collection, doc, addDoc, setDoc, getDoc, getDocs, query, orderBy, where, onSnapshot, serverTimestamp, Timestamp, limit, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { collection, doc, addDoc, setDoc, getDoc, getDocs, query, orderBy, where, onSnapshot, serverTimestamp, Timestamp, limit, updateDoc, deleteDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 let dbRef=null, profileRef=null, channels=[], posts=[], activeChannel=null, stopChannels=null, stopPosts=null;
 const $=id=>document.getElementById(id);
@@ -43,7 +43,16 @@ function renderChannelList(){
 }
 function renderPosts(){
   const rows=posts.filter(p=>p.channelId===activeChannel).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
-  $("bulletin-posts").innerHTML=rows.map(p=>`<article class="bulletin-post"><header><strong>${safe(p.authorName)}</strong><time>${p.createdAt?.toDate?new Intl.DateTimeFormat("ja-JP",{dateStyle:"medium",timeStyle:"short"}).format(p.createdAt.toDate()):"投稿直後"}</time></header><p>${safe(p.body).replace(/\n/g,"<br>")}</p></article>`).join("")||'<div class="empty-state">このチャネルにはまだ投稿がありません。</div>';
+  $("bulletin-posts").innerHTML=rows.map(p=>{
+    const comments=(p.comments||[]).map(c=>'<div class="bulletin-comment"><strong>'+safe(c.authorName)+'</strong><span>'+safe(c.body)+'</span></div>').join("");
+    const time=p.createdAt?.toDate?new Intl.DateTimeFormat("ja-JP",{dateStyle:"medium",timeStyle:"short"}).format(p.createdAt.toDate()):"投稿直後";
+    return '<article class="bulletin-post"><header><strong>'+safe(p.authorName)+'</strong><time>'+time+'</time></header><p>'+safe(p.body).replace(/\\n/g,"<br>")+'</p><div class="bulletin-comments">'+comments+'</div><form class="bulletin-reply" data-comment-form="'+safe(p.id)+'"><input name="comment" maxlength="500" required placeholder="コメントを追加..."><button type="submit">返信</button></form></article>';
+  }).join("")||'<div class="empty-state">このチャネルにはまだ投稿がありません。</div>';
+  $("bulletin-posts").querySelectorAll("[data-comment-form]").forEach(form=>form.addEventListener("submit",async e=>{
+    e.preventDefault();const input=form.querySelector("input");const body=input.value.trim();if(!body||body.length>500)return;
+    try{await updateDoc(doc(dbRef,"posts",form.dataset.commentForm),{comments:arrayUnion({body,authorUid:profileRef.uid,authorName:profileRef.realName,createdAt:Timestamp.now()})});input.value="";showToast("コメントしました。");}
+    catch(err){console.error(err);showToast("コメントできませんでした。");}
+  }));
 }
 async function openChannel(id){
   activeChannel=id;
@@ -81,7 +90,7 @@ export async function initBulletin(db,profile){
   $("bulletin-post-form").onsubmit=async e=>{
     e.preventDefault();if(!activeChannel)return showToast("先にチャネルを選択してください。");
     const body=$("bulletin-post-body").value.trim();if(!body||body.length>2000)return showToast("投稿は1〜2000文字で入力してください。");
-    try{await addDoc(collection(dbRef,"posts"),{channelId:activeChannel,body,authorUid:profileRef.uid,authorName:profileRef.realName,createdAt:serverTimestamp()});$("bulletin-post-body").value="";showToast("投稿しました。");}
+    try{await addDoc(collection(dbRef,"posts"),{channelId:activeChannel,body,authorUid:profileRef.uid,authorName:profileRef.realName,createdAt:serverTimestamp(),comments:[]});$("bulletin-post-body").value="";showToast("投稿しました。");}
     catch(err){console.error(err);showToast("投稿できませんでした。Firestoreルールを確認してください。");}
   };
 }
