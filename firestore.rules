@@ -48,6 +48,33 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
+      match /attendancePresets/{presetId} {
+        allow read: if isApproved() && request.auth.uid == uid;
+        allow create: if isApproved() &&
+          request.auth.uid == uid &&
+          request.resource.data.keys().hasOnly(['name', 'startTime', 'endTime', 'createdAt', 'updatedAt']) &&
+          request.resource.data.name is string &&
+          request.resource.data.name.size() > 0 &&
+          request.resource.data.name.size() <= 20 &&
+          validTime(request.resource.data.startTime) &&
+          validTime(request.resource.data.endTime) &&
+          request.resource.data.startTime < request.resource.data.endTime &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.updatedAt == request.time;
+        allow update: if isApproved() &&
+          request.auth.uid == uid &&
+          request.resource.data.keys().hasOnly(['name', 'startTime', 'endTime', 'createdAt', 'updatedAt']) &&
+          request.resource.data.name is string &&
+          request.resource.data.name.size() > 0 &&
+          request.resource.data.name.size() <= 20 &&
+          validTime(request.resource.data.startTime) &&
+          validTime(request.resource.data.endTime) &&
+          request.resource.data.startTime < request.resource.data.endTime &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.updatedAt == request.time;
+        allow delete: if isApproved() && request.auth.uid == uid;
+      }
+
       allow get: if signedIn() &&
         (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
