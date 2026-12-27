@@ -153,18 +153,18 @@ function renderAttendanceMember(member,record){
   </article>`;
 }
 async function saveAttendance(uid){
-  if(uid!==currentProfile.uid&&!(currentProfile.role==="admin"&&adminMode))return toast("管理モードをONにしてください。");
+  if(uid!==currentProfile.uid&&!(currentProfile.role==="admin"&&adminMode)){toast("管理モードをONにしてください。");return false;}
   const row=document.querySelector(`[data-attendance-row="${CSS.escape(uid)}"]`);
-  if(!row)return;
+  if(!row)return false;
   const status=row.querySelector("[data-attendance-status]").value;
   const startTime=row.querySelector("[data-start-time]").value;
   const endTime=row.querySelector("[data-end-time]").value;
   if(status==="出席"&&(!startTime||!endTime||startTime>=endTime)){
     toast("出席の場合は、終了時刻が開始時刻より後になるよう指定してください。");
-    return;
+    return false;
   }
   const member=attendanceMembers.find(m=>m.uid===uid);
-  if(!member)return;
+  if(!member)return false;
   const date=$("attendance-date").value;
   const previous=attendanceRecords.get(uid);
   const ref=doc(db,"attendance",previous?.id||`${date}_${uid}`);
@@ -180,9 +180,11 @@ async function saveAttendance(uid){
     else await setDoc(ref,{...values,createdAt:serverTimestamp()});
     toast("出欠を保存しました。");
     await loadAttendance();
+    return true;
   }catch(err){
     console.error(err);
     toast(err.code==="permission-denied"?"保存できません。Firestoreルールが更新されているか確認してください。":errorText(err));
+    return false;
   }
 }
 let attendanceMembers=[];
@@ -211,6 +213,54 @@ async function loadAttendancePresets(){
   attendancePresets=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ja"));
   renderAttendancePresetList();
 }
+function closeAttendanceQuickPrompt(){hide("attendance-quick-view");}
+function dismissAttendanceQuickPrompt(){
+  if(!currentProfile)return;
+  sessionStorage.setItem("attendance-quick-dismissed-"+currentProfile.uid+"-"+localDateValue(),"1");
+  closeAttendanceQuickPrompt();
+}
+function populateAttendanceQuickPrompt(date){
+  const select=$("attendance-quick-preset");
+  select.innerHTML='<option value="">直接入力する</option>'+attendancePresets.map(p=>'<option value="'+safe(p.id)+'">'+safe(p.name)+'（'+safe(p.startTime)+'〜'+safe(p.endTime)+'）</option>').join("");
+  if(attendancePresets.length){
+    select.value=attendancePresets[0].id;
+    $("attendance-quick-start").value=attendancePresets[0].startTime;
+    $("attendance-quick-end").value=attendancePresets[0].endTime;
+  }else{
+    select.value="";
+    $("attendance-quick-start").value="09:00";
+    $("attendance-quick-end").value="12:00";
+  }
+  $("attendance-quick-date").textContent=dateText(date);
+}
+function maybeShowAttendanceQuickPrompt(date){
+  if(date!==localDateValue()||!currentProfile)return;
+  const ownRecord=attendanceRecords.get(currentProfile.uid);
+  if(ownRecord?.status==="出席"||ownRecord?.status==="欠席")return;
+  const key="attendance-quick-dismissed-"+currentProfile.uid+"-"+date;
+  if(sessionStorage.getItem(key)==="1")return;
+  populateAttendanceQuickPrompt(date);
+  show("attendance-quick-view");
+}
+$("attendance-quick-preset").addEventListener("change",()=>{
+  const p=attendancePresets.find(x=>x.id===$("attendance-quick-preset").value);
+  if(!p)return;
+  $("attendance-quick-start").value=p.startTime;
+  $("attendance-quick-end").value=p.endTime;
+});
+$("attendance-quick-later").addEventListener("click",dismissAttendanceQuickPrompt);
+$("attendance-quick-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const start=$("attendance-quick-start").value,end=$("attendance-quick-end").value;
+  if(!start||!end||start>=end)return toast("終了時刻は開始時刻より後にしてください。");
+  const row=document.querySelector('[data-attendance-row="'+CSS.escape(currentProfile.uid)+'"]');
+  if(!row)return toast("自分の出欠欄を読み込めませんでした。出欠画面を再読み込みしてください。");
+  row.querySelector("[data-attendance-status]").value="出席";
+  row.querySelector("[data-start-time]").value=start;
+  row.querySelector("[data-end-time]").value=end;
+  const saved=await saveAttendance(currentProfile.uid);
+  if(saved){sessionStorage.setItem("attendance-quick-dismissed-"+currentProfile.uid+"-"+localDateValue(),"1");closeAttendanceQuickPrompt();}
+});
 $("attendance-preset-form").addEventListener("submit",async event=>{
   event.preventDefault();
   const name=$("attendance-preset-name").value.trim(),startTime=$("attendance-preset-start").value,endTime=$("attendance-preset-end").value;
@@ -269,6 +319,7 @@ async function loadAttendance(){
       row.querySelector(".attendance-times").classList.remove("hidden");
     }));
     target.querySelectorAll("[data-attendance-save]").forEach(button=>button.addEventListener("click",()=>saveAttendance(button.dataset.attendanceSave)));
+    maybeShowAttendanceQuickPrompt(date);
   }catch(e){
     console.error(e);
     target.innerHTML='<div class="attendance-error">出欠を読み込めませんでした。Firestoreルールが最新か、管理者で一度ログインして名簿を同期したか確認してください。</div>';
