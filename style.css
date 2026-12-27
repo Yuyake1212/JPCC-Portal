@@ -360,3 +360,7 @@ body[data-theme="dark"] .attendance-quick-label select,body[data-theme="dark"] .
 #pending-list [data-approve]{padding:10px 14px;border-color:#e6a33b;color:#e6a33b;background:#e6a33b12;font-weight:800;white-space:nowrap}
 body[data-theme="dark"] .pending-notice{color:#edf2fa}
 @media(max-width:560px){.pending-notice{gap:9px;padding:13px}.pending-notice-icon,.pending-admin-alert-icon{width:31px;height:31px;flex-basis:31px}.pending-notice-copy strong{font-size:11px}.pending-notice-copy small{font-size:9px}.pending-notice-count b{font-size:19px}#pending-list .list-row{align-items:stretch;flex-direction:column}#pending-list [data-approve]{width:100%}}
+
+
+/* Leader activity form */
+.leader-role-tag{background:#eaf1ff;color:#2457d6;border-color:#cbdcff}.activity-form-surface{padding:clamp(14px,2.5vw,24px)}.activity-form-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}.activity-form-heading h3{margin:5px 0;font-size:17px}.activity-form-heading p{margin:0;color:var(--muted);font-size:11px}.activity-form-frame{display:block;width:100%;height:min(78vh,1050px);min-height:650px;border:1px solid var(--line);border-radius:12px;background:#fff}.activity-form-surface>.fineprint{margin:10px 0 0}@media(max-width:600px){.activity-form-heading{align-items:flex-start;flex-direction:column}.activity-form-frame{height:78vh;min-height:560px}}
