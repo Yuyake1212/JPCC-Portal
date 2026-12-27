@@ -2,7 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/fireba
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, getDocs, query, orderBy, where, serverTimestamp, limit } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { initUnread, markPanelRead } from "./unread.js";
-import { initBulletin, renderBulletin } from "./bulletin.js";
+import { initBulletin, renderBulletin, setBulletinAdminMode } from "./bulletin.js";
 
 // Firebase Console > Project settings > Your apps から取得した値を設定してください。
 const firebaseConfig = {
@@ -23,6 +23,7 @@ let allMembers = [];
 let pendingMembers = [];
 let provisioning = false;
 let editingProfileUid = null;
+let adminMode = false;
 
 const usernameEmail = (name) => `${name.toLowerCase()}@${firebaseConfig.projectId}.firebaseapp.com`;
 const cleanUsername = (value) => value.trim().toLowerCase();
@@ -33,15 +34,28 @@ function authMessage(message, success=false) { $("auth-message").textContent = m
 function dateText(value) { if (!value) return "日付未設定"; const d = new Date(value + (value.length===10 ? "T00:00:00" : "")); return new Intl.DateTimeFormat("ja-JP",{year:"numeric",month:"short",day:"numeric"}).format(d); }
 function safe(text) { return String(text ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function setPanel(name) { document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===name)); document.querySelectorAll(".panel").forEach(p=>p.classList.add("hidden")); show("panel-"+name); if(["attendance","results","schedule"].includes(name))markPanelRead(name); if(name==="admin") loadAdmin(); if(name==="home") loadDashboard(); if(name==="attendance") loadAttendance(); if(name==="results") loadResults(); if(name==="schedule") loadSchedule(); if(name==="bulletin") renderBulletin(); if(name==="profile") renderMyProfile(); if(name==="settings") loadSettings(); }
+function setAdminMode(enabled){
+  adminMode=currentProfile?.role==="admin"&&!!enabled;
+  document.body.classList.toggle("admin-mode",adminMode);
+  const button=$("admin-mode-toggle");
+  if(button){button.classList.toggle("active",adminMode);button.setAttribute("aria-pressed",String(adminMode));button.textContent=adminMode?"管理モード ON":"管理モード OFF";}
+  setBulletinAdminMode(adminMode);
+  const active=document.querySelector(".tab.active")?.dataset.panel;
+  if(active==="attendance")loadAttendance();
+  if(active==="results")loadResults();
+  if(active==="schedule")loadSchedule();
+  if(active==="admin")loadAdmin();
+}
 
 $("switch-auth").addEventListener("click",()=>{const signup=$("signup-form").classList.contains("hidden"); $("login-form").classList.toggle("hidden",signup); $("signup-form").classList.toggle("hidden",!signup); $("auth-title").textContent=signup?"仮登録":"ログイン"; $("auth-desc").textContent=signup?"本名・ユーザー名・パスワードを設定して仮登録してください。":"登録済みのユーザー名でログインしてください。"; $("switch-text").textContent=signup?"すでにアカウントをお持ちですか？":"アカウントを持っていませんか？"; $("switch-auth").textContent=signup?"ログインはこちら":"仮登録はこちら"; hide("auth-message");});
 $("signup-form").addEventListener("submit",async e=>{e.preventDefault();const username=cleanUsername($("signup-username").value);const realName=$("signup-realname").value.trim();const password=$("signup-password").value;if(!realName||realName.length>50)return authMessage("本名を1〜50文字で入力してください。");if(password!==$("signup-confirm").value)return authMessage("パスワードが一致しません。");if(!/^[a-z0-9_]{3,24}$/.test(username))return authMessage("ユーザー名は半角英数字と_で3〜24文字にしてください。");try{provisioning=true;const cred=await createUserWithEmailAndPassword(auth,usernameEmail(username),password);await setDoc(doc(db,"usernames",username),{uid:cred.user.uid,createdAt:serverTimestamp()});await setDoc(doc(db,"users",cred.user.uid),{username,realName,role:"member",status:"pending",grade:$("signup-grade").value,clubPosition:$("signup-position").value,mainTeam:$("signup-main-team").value,otherTeams:$("signup-other-teams").value.trim(),createdAt:serverTimestamp()});$("signup-form").reset();provisioning=false;await loadSession(cred.user);}catch(err){provisioning=false;console.error(err);authMessage(errorText(err));}});
 $("login-form").addEventListener("submit",async e=>{e.preventDefault();const username=cleanUsername($("login-username").value);try{await signInWithEmailAndPassword(auth,usernameEmail(username),$("login-password").value);}catch(err){console.error(err);authMessage("ログインできませんでした。ユーザー名とパスワードを確認してください。");}});
 $("pending-logout").addEventListener("click",()=>signOut(auth));$("logout-btn").addEventListener("click",()=>signOut(auth));
+$("admin-mode-toggle").addEventListener("click",()=>setAdminMode(!adminMode));
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>setPanel(b.dataset.panel)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>setPanel(b.dataset.go)));
 
-async function loadSession(user){hide("auth-view");hide("pending-view");hide("portal-view");hide("top-user");if(!user){show("auth-view");return;}try{const snap=await getDoc(doc(db,"users",user.uid));if(!snap.exists()){await signOut(auth);authMessage("アカウント情報が見つかりません。管理者に連絡してください。");show("auth-view");return;}currentProfile={uid:user.uid,...snap.data()};if(currentProfile.status!=="approved"){show("pending-view");return;}show("portal-view");show("top-user");$("top-user").textContent=currentProfile.realName+" / "+(currentProfile.role==="admin"?"ADMIN":"MEMBER");$("welcome-name").textContent=currentProfile.realName;$("today-label").textContent=new Intl.DateTimeFormat("ja-JP",{dateStyle:"long"}).format(new Date());document.querySelectorAll(".admin-only").forEach(el=>el.classList.toggle("hidden",currentProfile.role!=="admin"));document.querySelectorAll(".admin-form").forEach(el=>el.classList.toggle("hidden",currentProfile.role!=="admin"));initUnread(db,currentProfile);initBulletin(db,currentProfile);setPanel("home");}catch(err){console.error(err);toast("データを読み込めません。Firestoreルールを確認してください。");}}
+async function loadSession(user){hide("auth-view");hide("pending-view");hide("portal-view");hide("top-user");if(!user){show("auth-view");return;}try{const snap=await getDoc(doc(db,"users",user.uid));if(!snap.exists()){await signOut(auth);authMessage("アカウント情報が見つかりません。管理者に連絡してください。");show("auth-view");return;}currentProfile={uid:user.uid,...snap.data()};adminMode=false;document.body.classList.remove("admin-mode");if(currentProfile.status!=="approved"){show("pending-view");return;}show("portal-view");show("top-user");$("top-user").textContent=currentProfile.realName+" / "+(currentProfile.role==="admin"?"ADMIN":"MEMBER");$("welcome-name").textContent=currentProfile.realName;$("today-label").textContent=new Intl.DateTimeFormat("ja-JP",{dateStyle:"long"}).format(new Date());document.querySelectorAll(".admin-only").forEach(el=>el.classList.toggle("hidden",currentProfile.role!=="admin"));document.querySelectorAll(".admin-form").forEach(el=>el.classList.toggle("hidden",currentProfile.role!=="admin"));$("admin-mode-toggle").classList.toggle("hidden",currentProfile.role!=="admin");setAdminMode(false);initUnread(db,currentProfile);initBulletin(db,currentProfile);setPanel("home");}catch(err){console.error(err);toast("データを読み込めません。Firestoreルールを確認してください。");}}
 onAuthStateChanged(auth,user=>{if(provisioning)return;loadSession(user);});
 function errorText(err){if(err.code==="auth/email-already-in-use")return "このユーザー名はすでに使われています。";if(err.code==="auth/weak-password")return "パスワードは8文字以上を推奨します。";if(err.code==="auth/invalid-email")return "ユーザー名を確認してください。";if(err.code==="permission-denied")return "データベースの権限設定を確認してください。";return "処理に失敗しました。入力内容とFirebase設定を確認してください。";}
 
@@ -109,7 +123,7 @@ function attendanceStatusTag(status){
 }
 function renderAttendanceMember(member,record){
   const own=member.uid===currentProfile.uid;
-  const editable=own||currentProfile.role==="admin";
+  const editable=own||(currentProfile.role==="admin"&&adminMode);
   const status=record?.status||"未入力";
   const start=record?.startTime||"09:00";
   const end=record?.endTime||"12:00";
@@ -131,6 +145,7 @@ function renderAttendanceMember(member,record){
   </article>`;
 }
 async function saveAttendance(uid){
+  if(uid!==currentProfile.uid&&!(currentProfile.role==="admin"&&adminMode))return toast("管理モードをONにしてください。");
   const row=document.querySelector(`[data-attendance-row="${CSS.escape(uid)}"]`);
   if(!row)return;
   const status=row.querySelector("[data-attendance-status]").value;
@@ -209,7 +224,7 @@ async function loadAttendance(){
 $("result-form").addEventListener("submit",async e=>{e.preventDefault();try{await addDoc(collection(db,"results"),{eventName:$("result-event").value.trim(),date:$("result-date").value,rank:$("result-rank").value.trim(),memberName:currentProfile.realName,uid:currentProfile.uid,createdAt:serverTimestamp()});$("result-form").reset();toast("大会実績を追加しました");loadResults();}catch(err){console.error(err);toast(errorText(err));}});
 async function editResult(id){
   const ref=doc(db,"results",id),snap=await getDoc(ref);if(!snap.exists())return toast("大会実績が見つかりません。");
-  const data=snap.data();if(currentProfile.role!=="admin"&&data.uid!==currentProfile.uid)return toast("編集権限がありません。");
+  const data=snap.data();if(data.uid!==currentProfile.uid&&!(currentProfile.role==="admin"&&adminMode))return toast("管理モードをONにしてください。");
   const eventName=prompt("大会名",data.eventName);if(eventName===null)return;
   const date=prompt("開催日（YYYY-MM-DD）",data.date);if(date===null)return;
   const rank=prompt("結果",data.rank);if(rank===null)return;
@@ -219,26 +234,27 @@ async function editResult(id){
 }
 async function deleteResult(id){
   const ref=doc(db,"results",id),snap=await getDoc(ref);if(!snap.exists())return toast("大会実績が見つかりません。");
-  const data=snap.data();if(currentProfile.role!=="admin"&&data.uid!==currentProfile.uid)return toast("削除権限がありません。");
+  const data=snap.data();if(data.uid!==currentProfile.uid&&!(currentProfile.role==="admin"&&adminMode))return toast("管理モードをONにしてください。");
   if(!confirm("この大会実績を削除しますか？"))return;
   try{await deleteDoc(ref);toast("大会実績を削除しました。");await loadResults();}
   catch(err){console.error(err);toast(errorText(err));}
 }
+function actionMenu(kind,id){return `<details class="action-menu"><summary aria-label="項目の操作">…</summary><div class="action-menu-items"><button type="button" data-${kind}-edit="${safe(id)}">編集</button><button type="button" class="danger" data-${kind}-delete="${safe(id)}">削除</button></div></details>`;}
 async function loadResults(){
   try{
     const rows=await getRows("results","date");
     renderRows("results-list",rows,"大会実績はまだありません。",r=>{
-      const editable=currentProfile.role==="admin"||r.uid===currentProfile.uid;
-      return `<div class="list-row"><div class="list-main"><strong>${safe(r.eventName)}</strong><small>${safe(r.memberName||"")} · ${dateText(r.date)}</small></div><div class="list-meta">${safe(r.rank)}<br>${dateText(r.date)}</div>${editable?`<div class="record-actions"><button type="button" class="muted-button" data-result-edit="${safe(r.id)}">編集</button><button type="button" class="danger-button" data-result-delete="${safe(r.id)}">削除</button></div>`:""}</div>`;
+      const editable=r.uid===currentProfile.uid||(currentProfile.role==="admin"&&adminMode);
+      return `<div class="list-row"><div class="list-main"><strong>${safe(r.eventName)}</strong><small>${safe(r.memberName||"")} · ${dateText(r.date)}</small></div><div class="list-meta">${safe(r.rank)}<br>${dateText(r.date)}</div>${editable?`${actionMenu("result",r.id)}`:""}</div>`;
     });
     $("results-list").querySelectorAll("[data-result-edit]").forEach(b=>b.addEventListener("click",()=>editResult(b.dataset.resultEdit)));
     $("results-list").querySelectorAll("[data-result-delete]").forEach(b=>b.addEventListener("click",()=>deleteResult(b.dataset.resultDelete)));
   }catch(e){console.error(e);toast("大会実績を読み込めませんでした。");}
 }
-$("schedule-form").addEventListener("submit",async e=>{e.preventDefault();if(currentProfile.role!=="admin")return;try{await addDoc(collection(db,"schedules"),{title:$("schedule-title").value.trim(),date:$("schedule-date").value,type:$("schedule-type").value,note:$("schedule-note").value.trim(),createdBy:currentProfile.uid,createdAt:serverTimestamp()});$("schedule-form").reset();toast("予定を追加しました");loadSchedule();}catch(err){console.error(err);toast(errorText(err));}});
+$("schedule-form").addEventListener("submit",async e=>{e.preventDefault();if(currentProfile.role!=="admin"||!adminMode)return toast("管理モードをONにしてください。");try{await addDoc(collection(db,"schedules"),{title:$("schedule-title").value.trim(),date:$("schedule-date").value,type:$("schedule-type").value,note:$("schedule-note").value.trim(),createdBy:currentProfile.uid,createdAt:serverTimestamp()});$("schedule-form").reset();toast("予定を追加しました");loadSchedule();}catch(err){console.error(err);toast(errorText(err));}});
 async function loadSchedule(){try{const rows=await getRows("schedules","date");renderRows("schedule-list",rows,"予定はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.title)}</strong><small>${safe(r.note||"詳細なし")}</small></div><div class="list-meta"><span class="tag">${safe(r.type)}</span><br>${dateText(r.date)}</div></div>`);}catch(e){console.error(e);}}
 
-async function loadAdmin(){if(currentProfile.role!=="admin")return;try{const [pending,users]=await Promise.all([getDocs(query(collection(db,"users"),where("status","==","pending"))),getDocs(collection(db,"users"))]);pendingMembers=pending.docs.map(d=>({uid:d.id,...d.data()}));const p=pendingMembers;allMembers=users.docs.map(d=>({uid:d.id,...d.data()})).filter(member=>member.status==="approved");$("pending-count").textContent=p.length;renderRows("pending-list",p,"承認待ちの申請はありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.realName||"本名未入力")} <span class="tag">@${safe(r.username)}</span></strong><div class="member-tags"><span class="tag">${safe(r.grade||"学年未設定")}</span><span class="tag">${safe(r.clubPosition||"役職未設定")}</span><span class="tag">${safe(r.mainTeam||"班未設定")}</span></div><small>掛け持ち：${safe(r.otherTeams||"なし")} · 仮登録</small></div><button class="muted-button" data-approve="${safe(r.uid)}">確認・承認</button></div>`);renderRows("members-list",allMembers,"登録メンバーはまだいません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.realName||"未承認")} <span class="tag">${safe(r.role==="admin"?"システム管理者":"メンバー")}</span></strong><div class="member-tags"><span class="tag">${safe(r.grade||"学年未設定")}</span><span class="tag">${safe(r.clubPosition||"役職未設定")}</span><span class="tag">${safe(r.mainTeam||"班未設定")}</span></div><small>@${safe(r.username)} · ${safe(r.status)} · 掛け持ち：${safe(r.otherTeams||"なし")}</small></div><div class="member-actions"><button class="muted-button" data-profile-edit="${safe(r.uid)}">タグ編集</button>${r.uid!==currentProfile.uid? `<button class="muted-button" data-role="${safe(r.uid)}" data-next="${r.role==="admin"?"member":"admin"}">${r.role==="admin"?"管理者権限を解除":"管理者にする"}</button>`:"<span class='list-meta'>あなた</span>"}</div></div>`);document.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",()=>approveMember(b.dataset.approve)));document.querySelectorAll("[data-role]").forEach(b=>b.addEventListener("click",()=>changeRole(b.dataset.role,b.dataset.next)));document.querySelectorAll("[data-profile-edit]").forEach(b=>b.addEventListener("click",()=>openProfileEditor(b.dataset.profileEdit)));}catch(e){console.error(e);toast("管理データを取得できません。");}}
+async function loadAdmin(){if(currentProfile.role!=="admin")return;try{const [pending,users]=await Promise.all([getDocs(query(collection(db,"users"),where("status","==","pending"))),getDocs(collection(db,"users"))]);pendingMembers=pending.docs.map(d=>({uid:d.id,...d.data()}));const p=pendingMembers;allMembers=users.docs.map(d=>({uid:d.id,...d.data()})).filter(member=>member.status==="approved");$("pending-count").textContent=p.length;renderRows("pending-list",p,"承認待ちの申請はありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.realName||"本名未入力")} <span class="tag">@${safe(r.username)}</span></strong><div class="member-tags"><span class="tag">${safe(r.grade||"学年未設定")}</span><span class="tag">${safe(r.clubPosition||"役職未設定")}</span><span class="tag">${safe(r.mainTeam||"班未設定")}</span></div><small>掛け持ち：${safe(r.otherTeams||"なし")} · 仮登録</small></div><button class="muted-button admin-mode-control" data-approve="${safe(r.uid)}">確認・承認</button></div>`);renderRows("members-list",allMembers,"登録メンバーはまだいません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.realName||"未承認")} <span class="tag">${safe(r.role==="admin"?"システム管理者":"メンバー")}</span></strong><div class="member-tags"><span class="tag">${safe(r.grade||"学年未設定")}</span><span class="tag">${safe(r.clubPosition||"役職未設定")}</span><span class="tag">${safe(r.mainTeam||"班未設定")}</span></div><small>@${safe(r.username)} · ${safe(r.status)} · 掛け持ち：${safe(r.otherTeams||"なし")}</small></div><div class="member-actions">${r.uid!==currentProfile.uid? `<details class="action-menu admin-mode-control"><summary aria-label="部員の操作">…</summary><div class="action-menu-items"><button type="button" data-profile-edit="${safe(r.uid)}">タグ編集</button><button type="button" data-role="${safe(r.uid)}" data-next="${r.role==="admin"?"member":"admin"}">${r.role==="admin"?"管理者権限を解除":"管理者にする"}</button></div></details>`:"<span class='list-meta'>あなた</span>"}</div></div>`);document.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",()=>approveMember(b.dataset.approve)));document.querySelectorAll("[data-role]").forEach(b=>b.addEventListener("click",()=>changeRole(b.dataset.role,b.dataset.next)));document.querySelectorAll("[data-profile-edit]").forEach(b=>b.addEventListener("click",()=>openProfileEditor(b.dataset.profileEdit)));}catch(e){console.error(e);toast("管理データを取得できません。");}}
 async function approveMember(uid){const m=pendingMembers.find(x=>x.uid===uid);if(!m)return toast("申請情報が見つかりません。管理画面を再読み込みしてください。");let realName=(m.realName||"").trim();if(!realName){realName=prompt("旧形式の申請です。本名を入力してください。")?.trim()||"";if(!realName)return;}if(!confirm(`${realName}（@${m.username}）を承認しますか？`))return;try{await updateDoc(doc(db,"users",uid),{realName,status:"approved"});toast(realName+" さんを承認しました");loadAdmin();}catch(e){console.error(e);toast(errorText(e));}}
 async function changeRole(uid,role){if(!confirm(role==="admin"?"この部員に管理者権限を付与しますか？":"この管理者を部員権限に戻しますか？"))return;try{await updateDoc(doc(db,"users",uid),{role});toast("権限を更新しました");loadAdmin();}catch(e){console.error(e);toast(errorText(e));}}
 

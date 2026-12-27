@@ -4,7 +4,7 @@ import {
   arrayUnion, arrayRemove, startAfter
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
-let dbRef=null, profileRef=null, channels=[], activeChannel=null;
+let dbRef=null, profileRef=null, channels=[], activeChannel=null, adminMode=false;
 let channelsLoaded=false, loadingChannels=false;
 const channelCache=new Map();
 const $=id=>document.getElementById(id);
@@ -38,39 +38,29 @@ function renderChannelList(){
     badge.textContent=total>99?"99+":String(total);
     badge.classList.toggle("hidden",total===0);
   }
+  const canManage=profileRef.role==="admin"&&adminMode;
   $("bulletin-channels").innerHTML=channels.map(c=>{
     const count=channelUnread(c);
-    return `<button class="channel-item ${activeChannel===c.id?"active":""}" data-channel="${safe(c.id)}"><span><strong>${safe(c.name)}</strong><small>${safe(c.description||"")}</small></span>${count?'<b class="channel-unread">'+count+'</b>':""}</button>`;
+    const menu=canManage?'<details class="action-menu channel-action-menu"><summary aria-label="チャネルの操作">…</summary><div class="action-menu-items"><button type="button" data-channel-edit="'+safe(c.id)+'">編集</button><button type="button" class="danger" data-channel-delete="'+safe(c.id)+'">削除</button></div></details>':"";
+    return '<div class="channel-entry"><button class="channel-item '+(activeChannel===c.id?"active":"")+'" data-channel="'+safe(c.id)+'"><span><strong>'+safe(c.name)+'</strong><small>'+safe(c.description||"")+'</small></span>'+(count?'<b class="channel-unread">'+count+'</b>':"")+'</button>'+menu+'</div>';
   }).join("")||'<p class="empty-state">チャネルはまだありません。管理者が作成できます。</p>';
-  $("bulletin-channels").querySelectorAll("[data-channel]").forEach(button=>{
-    button.addEventListener("click",()=>openChannel(button.dataset.channel));
-    if(profileRef.role==="admin"){
-      const channel=channels.find(c=>c.id===button.dataset.channel);
-      const edit=document.createElement("button");edit.type="button";edit.className="channel-manage";edit.textContent="編集";
-      edit.addEventListener("click",async()=>{
-        const name=prompt("チャネル名",channel.name);if(!name?.trim())return;
-        const description=prompt("説明",channel.description||"")||"";
-        if(name.trim().length>30||description.length>100)return showToast("文字数が上限を超えています。");
-        try{
-          await updateDoc(doc(dbRef,"channels",channel.id),{name:name.trim(),description:description.trim()});
-          channel.name=name.trim();channel.description=description.trim();renderChannelList();showToast("チャネルを更新しました。");
-        }catch(err){console.error(err);showToast("更新できませんでした。");}
-      });
-      const remove=document.createElement("button");remove.type="button";remove.className="channel-manage channel-remove";remove.textContent="削除";
-      remove.addEventListener("click",async()=>{
-        if(!confirm("このチャネルを削除しますか？投稿もチャネル一覧から見えなくなります。"))return;
-        try{
-          await deleteDoc(doc(dbRef,"channels",channel.id));
-          channels=channels.filter(c=>c.id!==channel.id);channelCache.delete(channel.id);
-          if(activeChannel===channel.id)activeChannel=channels[0]?.id||null;
-          renderChannelList();
-          if(activeChannel)await openChannel(activeChannel);else $("bulletin-posts").innerHTML='<div class="empty-state">チャネルを選択してください。</div>';
-          showToast("チャネルを削除しました。");
-        }catch(err){console.error(err);showToast("削除できませんでした。");}
-      });
-      button.after(edit,remove);
-    }
-  });
+  $("bulletin-channels").querySelectorAll("[data-channel]").forEach(button=>button.addEventListener("click",()=>openChannel(button.dataset.channel)));
+  $("bulletin-channels").querySelectorAll("[data-channel-edit]").forEach(button=>button.addEventListener("click",async()=>{
+    if(!canManage)return;
+    const channel=channels.find(c=>c.id===button.dataset.channelEdit);if(!channel)return;
+    const name=prompt("チャネル名",channel.name);if(!name?.trim())return;
+    const description=prompt("説明",channel.description||"")||"";
+    if(name.trim().length>30||description.length>100)return showToast("文字数が上限を超えています。");
+    try{await updateDoc(doc(dbRef,"channels",channel.id),{name:name.trim(),description:description.trim()});channel.name=name.trim();channel.description=description.trim();renderChannelList();showToast("チャネルを更新しました。");}
+    catch(err){console.error(err);showToast("更新できませんでした。");}
+  }));
+  $("bulletin-channels").querySelectorAll("[data-channel-delete]").forEach(button=>button.addEventListener("click",async()=>{
+    if(!canManage)return;
+    const channel=channels.find(c=>c.id===button.dataset.channelDelete);if(!channel)return;
+    if(!confirm("このチャネルを削除しますか？投稿もチャネル一覧から見えなくなります。"))return;
+    try{await deleteDoc(doc(dbRef,"channels",channel.id));channels=channels.filter(c=>c.id!==channel.id);channelCache.delete(channel.id);if(activeChannel===channel.id)activeChannel=channels[0]?.id||null;renderChannelList();if(activeChannel)await openChannel(activeChannel);else $("bulletin-posts").innerHTML='<div class="empty-state">チャネルを選択してください。</div>';showToast("チャネルを削除しました。");}
+    catch(err){console.error(err);showToast("削除できませんでした。");}
+  }));
 }
 function renderPosts(){
   const state=activeChannel?getChannelState(activeChannel):null;
@@ -79,8 +69,8 @@ function renderPosts(){
   const cards=rows.map(p=>{
     const comments=(p.comments||[]).map(c=>'<div class="bulletin-comment"><strong>'+safe(c.authorName)+'</strong><span>'+safe(c.body)+'</span></div>').join("");
     const time=p.createdAt?.toDate?new Intl.DateTimeFormat("ja-JP",{dateStyle:"medium",timeStyle:"short"}).format(p.createdAt.toDate()):"投稿直後";
-    const editable=profileRef.role==="admin"||p.authorUid===profileRef.uid;
-    const actions=editable?'<div class="post-actions"><button type="button" class="channel-manage" data-post-edit="'+safe(p.id)+'">編集</button><button type="button" class="channel-manage channel-remove" data-post-delete="'+safe(p.id)+'">削除</button></div>':"";
+    const editable=p.authorUid===profileRef.uid||(profileRef.role==="admin"&&adminMode);
+    const actions=editable?'<details class="action-menu post-action-menu"><summary aria-label="投稿の操作">…</summary><div class="action-menu-items"><button type="button" data-post-edit="'+safe(p.id)+'">編集</button><button type="button" class="danger" data-post-delete="'+safe(p.id)+'">削除</button></div></details>':"";
     const okBy=Array.isArray(p.okBy)?p.okBy:[];
     const okButton='<button type="button" class="post-ok '+(okBy.includes(profileRef.uid)?"is-active":"")+'" data-post-ok="'+safe(p.id)+'" aria-pressed="'+(okBy.includes(profileRef.uid)?"true":"false")+'"><span aria-hidden="true">✓</span> OK <b>'+okBy.length+'</b></button>';
     return '<article class="bulletin-post"><header><div><strong>'+safe(p.authorName)+'</strong><time>'+time+'</time></div>'+actions+'</header><p>'+safe(p.body).replace(/\\n/g,"<br>")+'</p><div class="post-footer">'+okButton+'</div><div class="bulletin-comments">'+comments+'</div><form class="bulletin-reply" data-comment-form="'+safe(p.id)+'"><input name="comment" maxlength="500" required placeholder="コメントを追加..."><button type="submit">返信</button></form></article>';
@@ -103,7 +93,7 @@ function renderPosts(){
   }));
   $("bulletin-posts").querySelectorAll("[data-post-edit]").forEach(button=>button.addEventListener("click",async()=>{
     const postId=button.dataset.postEdit,item=state.posts.find(p=>p.id===postId);if(!item)return;
-    if(profileRef.role!=="admin"&&item.authorUid!==profileRef.uid)return showToast("編集権限がありません。");
+    if(item.authorUid!==profileRef.uid&&!(profileRef.role==="admin"&&adminMode))return showToast("管理モードをONにしてください。");
     const body=prompt("投稿内容を編集",item.body);if(body===null)return;
     if(!body.trim()||body.trim().length>2000)return showToast("投稿は1〜2000文字で入力してください。");
     try{await updateDoc(doc(dbRef,"posts",postId),{body:body.trim()});item.body=body.trim();renderPosts();showToast("投稿を更新しました。");}
@@ -111,7 +101,7 @@ function renderPosts(){
   }));
   $("bulletin-posts").querySelectorAll("[data-post-delete]").forEach(button=>button.addEventListener("click",async()=>{
     const postId=button.dataset.postDelete,item=state.posts.find(p=>p.id===postId);if(!item)return;
-    if(profileRef.role!=="admin"&&item.authorUid!==profileRef.uid)return showToast("削除権限がありません。");
+    if(item.authorUid!==profileRef.uid&&!(profileRef.role==="admin"&&adminMode))return showToast("管理モードをONにしてください。");
     if(!confirm("この投稿を削除しますか？コメントも含めて削除されます。"))return;
     try{await deleteDoc(doc(dbRef,"posts",postId));state.posts=state.posts.filter(p=>p.id!==postId);renderPosts();renderChannelList();showToast("投稿を削除しました。");}
     catch(err){console.error(err);showToast("投稿を削除できませんでした。");}
@@ -220,6 +210,7 @@ async function openChannel(id){
   renderChannelList();
   await loadPosts(id);
 }
+export function setBulletinAdminMode(enabled){adminMode=profileRef?.role==="admin"&&!!enabled;$("bulletin-add-channel")?.classList.toggle("hidden",profileRef?.role!=="admin"||!adminMode);if(channelsLoaded){renderChannelList();renderPosts();}}
 export function renderBulletin(){
   if(!dbRef||!profileRef)return;
   if(!channelsLoaded){loadChannels().then(()=>{if(activeChannel)openChannel(activeChannel);});return;}
@@ -227,9 +218,9 @@ export function renderBulletin(){
   if(activeChannel)loadPosts(activeChannel);
 }
 export async function initBulletin(db,profile){
-  dbRef=db;profileRef=profile;
+  dbRef=db;profileRef=profile;adminMode=false;
   channels=[];activeChannel=null;channelsLoaded=false;loadingChannels=false;channelCache.clear();
-  $("bulletin-add-channel").classList.toggle("hidden",profile.role!=="admin");
+  $("bulletin-add-channel").classList.toggle("hidden",profile.role!=="admin"||!adminMode);
   $("bulletin-channels").innerHTML='<div class="empty-state">掲示板を開くと読み込みます。</div>';
   $("bulletin-posts").innerHTML='<div class="empty-state">掲示板を開くと投稿を読み込みます。</div>';
   $("bulletin-add-channel").onclick=async()=>{
