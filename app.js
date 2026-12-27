@@ -31,7 +31,7 @@ function dateText(value) { if (!value) return "日付未設定"; const d = new D
 function safe(text) { return String(text ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function setPanel(name) { document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===name)); document.querySelectorAll(".panel").forEach(p=>p.classList.add("hidden")); show("panel-"+name); if(name==="admin") loadAdmin(); if(name==="home") loadDashboard(); if(name==="attendance") loadAttendance(); if(name==="results") loadResults(); if(name==="schedule") loadSchedule(); if(name==="profile") renderMyProfile(); if(name==="settings") loadSettings(); }
 
-$("switch-auth").addEventListener("click",()=>{const signup=$("signup-form").classList.contains("hidden"); $("login-form").classList.toggle("hidden",signup); $("signup-form").classList.toggle("hidden",!signup); $("auth-title").textContent=signup?"仮登録":"ログイン"; $("auth-desc").textContent=signup?"ユーザー名とパスワードを設定してください。":"登録済みのユーザー名でログインしてください。"; $("switch-text").textContent=signup?"すでにアカウントをお持ちですか？":"アカウントを持っていませんか？"; $("switch-auth").textContent=signup?"ログインはこちら":"仮登録はこちら"; hide("auth-message");});
+$("switch-auth").addEventListener("click",()=>{const signup=$("signup-form").classList.contains("hidden"); $("login-form").classList.toggle("hidden",signup); $("signup-form").classList.toggle("hidden",!signup); $("auth-title").textContent=signup?"仮登録":"ログイン"; $("auth-desc").textContent=signup?"本名・ユーザー名・パスワードを設定して仮登録してください。":"登録済みのユーザー名でログインしてください。"; $("switch-text").textContent=signup?"すでにアカウントをお持ちですか？":"アカウントを持っていませんか？"; $("switch-auth").textContent=signup?"ログインはこちら":"仮登録はこちら"; hide("auth-message");});
 $("signup-form").addEventListener("submit",async e=>{e.preventDefault();const username=cleanUsername($("signup-username").value);const realName=$("signup-realname").value.trim();const password=$("signup-password").value;if(!realName||realName.length>50)return authMessage("本名を1〜50文字で入力してください。");if(password!==$("signup-confirm").value)return authMessage("パスワードが一致しません。");if(!/^[a-z0-9_]{3,24}$/.test(username))return authMessage("ユーザー名は半角英数字と_で3〜24文字にしてください。");try{provisioning=true;const cred=await createUserWithEmailAndPassword(auth,usernameEmail(username),password);await setDoc(doc(db,"usernames",username),{uid:cred.user.uid,createdAt:serverTimestamp()});await setDoc(doc(db,"users",cred.user.uid),{username,realName,role:"member",status:"pending",grade:$("signup-grade").value,clubPosition:$("signup-position").value,mainTeam:$("signup-main-team").value,otherTeams:$("signup-other-teams").value.trim(),createdAt:serverTimestamp()});$("signup-form").reset();provisioning=false;await loadSession(cred.user);}catch(err){provisioning=false;console.error(err);authMessage(errorText(err));}});
 $("login-form").addEventListener("submit",async e=>{e.preventDefault();const username=cleanUsername($("login-username").value);try{await signInWithEmailAndPassword(auth,usernameEmail(username),$("login-password").value);}catch(err){console.error(err);authMessage("ログインできませんでした。ユーザー名とパスワードを確認してください。");}});
 $("pending-logout").addEventListener("click",()=>signOut(auth));$("logout-btn").addEventListener("click",()=>signOut(auth));
@@ -44,7 +44,30 @@ function errorText(err){if(err.code==="auth/email-already-in-use")return "この
 
 async function getRows(name,sortField="createdAt",max=100){const snap=await getDocs(query(collection(db,name),orderBy(sortField,"desc"),limit(max)));return snap.docs.map(d=>({id:d.id,...d.data()}));}
 function renderRows(target,rows,empty,formatter){$(target).innerHTML=rows.length?rows.map(formatter).join(""):`<div class="empty-state">${empty}</div>`;}
-async function loadDashboard(){try{const [members,events,results]=await Promise.all([getDocs(query(collection(db,"users"),where("status","==","approved"))),getDocs(query(collection(db,"schedules"),where("date",">=",new Date().toISOString().slice(0,10)),orderBy("date"),limit(4))),getRows("results","date",4)]);$("stat-members").textContent=members.size;$("stat-events").textContent=events.size;$("stat-results").textContent=(await getDocs(collection(db,"results"))).size;const ev=events.docs.map(d=>({id:d.id,...d.data()}));renderRows("home-events",ev,"予定はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.title)}</strong><small>${safe(r.type||"予定")} · ${dateText(r.date)}</small></div></div>`);renderRows("home-results",results,"大会実績はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.eventName)}</strong><small>${safe(r.memberName||"")} · ${dateText(r.date)}</small></div><span class="tag">${safe(r.rank)}</span></div>`);}catch(e){console.error(e);}}
+async function loadDashboard(){
+  const today=new Date().toISOString().slice(0,10);
+  try{
+    const [events,results]=await Promise.all([
+      getDocs(query(collection(db,"schedules"),where("date",">=",today),orderBy("date"),limit(4))),
+      getRows("results","date",4)
+    ]);
+    $("stat-members").textContent=currentProfile.role==="admin"?"…":"管理者のみ";
+    if(currentProfile.role==="admin"){
+      const members=await getDocs(query(collection(db,"users"),where("status","==","approved")));
+      $("stat-members").textContent=members.size;
+    }
+    $("stat-events").textContent=events.size;
+    const resultCount=await getDocs(collection(db,"results"));
+    $("stat-results").textContent=resultCount.size;
+    const ev=events.docs.map(d=>({id:d.id,...d.data()}));
+    renderRows("home-events",ev,"予定はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.title)}</strong><small>${safe(r.type||"予定")} · ${dateText(r.date)}</small></div></div>`);
+    renderRows("home-results",results,"大会実績はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.eventName)}</strong><small>${safe(r.memberName||"")} · ${dateText(r.date)}</small></div><span class="tag">${safe(r.rank)}</span></div>`);
+  }catch(e){
+    console.error(e);
+    $("home-events").textContent="予定を読み込めません。権限設定を確認してください。";
+    $("home-results").textContent="大会実績を読み込めません。権限設定を確認してください。";
+  }
+}
 $("attendance-form").addEventListener("submit",async e=>{e.preventDefault();try{await addDoc(collection(db,"attendance"),{uid:currentProfile.uid,memberName:currentProfile.realName,date:$("attendance-date").value,status:$("attendance-status").value,note:$("attendance-note").value.trim(),createdAt:serverTimestamp()});$("attendance-note").value="";toast("出欠を記録しました");loadAttendance();}catch(err){console.error(err);toast(errorText(err));}});
 async function loadAttendance(){try{const snap=await getDocs(query(collection(db,"attendance"),where("uid","==",currentProfile.uid),orderBy("date","desc"),limit(50)));const rows=snap.docs.map(d=>d.data());renderRows("attendance-list",rows,"出欠記録はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${dateText(r.date)}</strong><small>${safe(r.note||"メモなし")}</small></div><span class="tag">${safe(r.status)}</span></div>`);}catch(e){console.error(e);$("attendance-list").textContent="出欠を読み込めません。";}}
 $("result-form").addEventListener("submit",async e=>{e.preventDefault();try{await addDoc(collection(db,"results"),{eventName:$("result-event").value.trim(),date:$("result-date").value,rank:$("result-rank").value.trim(),memberName:currentProfile.realName,uid:currentProfile.uid,createdAt:serverTimestamp()});$("result-form").reset();toast("大会実績を追加しました");loadResults();}catch(err){console.error(err);toast(errorText(err));}});

@@ -13,6 +13,12 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'approved';
     }
+    function validDate(value) {
+      return value is string && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+    function validUsername(value) {
+      return value is string && value.matches('^[a-z0-9_]{3,24}$');
+    }
 
     match /usernames/{username} {
       allow get: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
@@ -28,9 +34,11 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
+
+      // 本人の仮登録。権限と承認状態は必ず固定する。
       allow create: if signedIn() && request.auth.uid == uid &&
         request.resource.data.keys().hasOnly(['username','realName','role','status','grade','clubPosition','mainTeam','otherTeams','createdAt']) &&
-        request.resource.data.username is string &&
+        validUsername(request.resource.data.username) &&
         request.resource.data.grade in ['1年生','2年生','3年生'] &&
         request.resource.data.clubPosition in ['部長','副部長','部員'] &&
         request.resource.data.mainTeam in ['プログラミング','イラスト','動画編集','音楽','RPG'] &&
@@ -39,6 +47,19 @@ service cloud.firestore {
         request.resource.data.role == 'member' &&
         request.resource.data.status == 'pending' &&
         request.auth.token.email == request.resource.data.username + '@jpcc-portal.firebaseapp.com';
+
+      // 管理者による既存Authアカウントの登録。
+      allow create: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['username','realName','role','status','grade','clubPosition','mainTeam','otherTeams','createdAt']) &&
+        validUsername(request.resource.data.username) &&
+        request.resource.data.realName is string && request.resource.data.realName.size() > 0 && request.resource.data.realName.size() <= 50 &&
+        request.resource.data.role in ['member','admin'] &&
+        request.resource.data.status == 'approved' &&
+        request.resource.data.grade in ['1年生','2年生','3年生','未設定'] &&
+        request.resource.data.clubPosition in ['部長','副部長','部員'] &&
+        request.resource.data.mainTeam in ['プログラミング','イラスト','動画編集','音楽','RPG','未設定'] &&
+        request.resource.data.otherTeams is string && request.resource.data.otherTeams.size() <= 120;
+
       allow update: if signedIn() && request.auth.uid == uid &&
         request.resource.data.keys().hasOnly(['username','realName','role','status','grade','clubPosition','mainTeam','otherTeams','createdAt']) &&
         request.resource.data.username == resource.data.username &&
@@ -55,24 +76,32 @@ service cloud.firestore {
 
     match /admins/{uid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
-      // 管理者の初期登録はFirebase Consoleで行う。管理者追加はusers/{uid}.roleで管理。
       allow write: if false;
     }
 
     match /attendance/{id} {
       allow create: if isApproved() &&
+        request.resource.data.keys().hasOnly(['uid','memberName','date','status','note','createdAt']) &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.memberName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.realName &&
-        request.resource.data.keys().hasOnly(['uid','memberName','date','status','note','createdAt']);
+        validDate(request.resource.data.date) &&
+        request.resource.data.status in ['出席','欠席','遅刻','早退'] &&
+        request.resource.data.note is string && request.resource.data.note.size() <= 120 &&
+        request.resource.data.createdAt == request.time;
       allow read: if isAdmin() || (isApproved() && resource.data.uid == request.auth.uid);
       allow update, delete: if isAdmin();
     }
 
     match /results/{id} {
       allow create: if isApproved() &&
+        request.resource.data.keys().hasOnly(['eventName','date','rank','memberName','uid','createdAt']) &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.memberName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.realName &&
-        request.resource.data.keys().hasOnly(['eventName','date','rank','memberName','uid','createdAt']);
+        request.resource.data.eventName is string && request.resource.data.eventName.size() > 0 && request.resource.data.eventName.size() <= 80 &&
+        validDate(request.resource.data.date) &&
+        request.resource.data.rank is string && request.resource.data.rank.size() > 0 && request.resource.data.rank.size() <= 60 &&
+        request.resource.data.createdAt == request.time;
+      // 大会実績は部活内で共有するため、承認済み部員は全件閲覧できる。
       allow read: if isApproved();
       allow update, delete: if isAdmin();
     }
@@ -80,8 +109,22 @@ service cloud.firestore {
     match /schedules/{id} {
       allow read: if isApproved();
       allow create: if isAdmin() &&
-        request.resource.data.keys().hasOnly(['title','date','type','note','createdBy','createdAt']);
-      allow update, delete: if isAdmin();
+        request.resource.data.keys().hasOnly(['title','date','type','note','createdBy','createdAt']) &&
+        request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80 &&
+        validDate(request.resource.data.date) &&
+        request.resource.data.type in ['練習','大会','イベント','その他'] &&
+        request.resource.data.note is string && request.resource.data.note.size() <= 160 &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.createdAt == request.time;
+      allow update: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['title','date','type','note','createdBy','createdAt']) &&
+        request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80 &&
+        validDate(request.resource.data.date) &&
+        request.resource.data.type in ['練習','大会','イベント','その他'] &&
+        request.resource.data.note is string && request.resource.data.note.size() <= 160 &&
+        request.resource.data.createdBy == resource.data.createdBy &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
     }
   }
 }
