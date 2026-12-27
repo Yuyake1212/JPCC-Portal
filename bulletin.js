@@ -1,7 +1,7 @@
 import {
   collection, doc, addDoc, setDoc, getDocs, getDoc, query, orderBy,
   where, serverTimestamp, Timestamp, limit, updateDoc, deleteDoc,
-  arrayUnion, startAfter
+  arrayUnion, arrayRemove, startAfter
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 let dbRef=null, profileRef=null, channels=[], activeChannel=null;
@@ -81,7 +81,9 @@ function renderPosts(){
     const time=p.createdAt?.toDate?new Intl.DateTimeFormat("ja-JP",{dateStyle:"medium",timeStyle:"short"}).format(p.createdAt.toDate()):"投稿直後";
     const editable=profileRef.role==="admin"||p.authorUid===profileRef.uid;
     const actions=editable?'<div class="post-actions"><button type="button" class="channel-manage" data-post-edit="'+safe(p.id)+'">編集</button><button type="button" class="channel-manage channel-remove" data-post-delete="'+safe(p.id)+'">削除</button></div>':"";
-    return '<article class="bulletin-post"><header><div><strong>'+safe(p.authorName)+'</strong><time>'+time+'</time></div>'+actions+'</header><p>'+safe(p.body).replace(/\n/g,"<br>")+'</p><div class="bulletin-comments">'+comments+'</div><form class="bulletin-reply" data-comment-form="'+safe(p.id)+'"><input name="comment" maxlength="500" required placeholder="コメントを追加..."><button type="submit">返信</button></form></article>';
+    const okBy=Array.isArray(p.okBy)?p.okBy:[];
+    const okButton='<button type="button" class="post-ok '+(okBy.includes(profileRef.uid)?"is-active":"")+'" data-post-ok="'+safe(p.id)+'" aria-pressed="'+(okBy.includes(profileRef.uid)?"true":"false")+'"><span aria-hidden="true">✓</span> OK <b>'+okBy.length+'</b></button>';
+    return '<article class="bulletin-post"><header><div><strong>'+safe(p.authorName)+'</strong><time>'+time+'</time></div>'+actions+'</header><p>'+safe(p.body).replace(/\\n/g,"<br>")+'</p><div class="post-footer">'+okButton+'</div><div class="bulletin-comments">'+comments+'</div><form class="bulletin-reply" data-comment-form="'+safe(p.id)+'"><input name="comment" maxlength="500" required placeholder="コメントを追加..."><button type="submit">返信</button></form></article>';
   }).join("");
   $("bulletin-posts").innerHTML=
     '<div class="bulletin-toolbar"><button type="button" id="bulletin-refresh" class="muted-button">更新</button><span class="eyebrow">最新 '+rows.length+' 件を表示</span></div>'+
@@ -89,6 +91,16 @@ function renderPosts(){
     (state.hasMore?'<div class="bulletin-more-wrap"><button type="button" id="bulletin-more" class="muted-button">もっと見る（＋20件）</button></div>':'');
   $("bulletin-refresh").addEventListener("click",async()=>{await loadPosts(activeChannel,true);await refreshUnreadFromServer();renderChannelList();});
   const more=$("bulletin-more");if(more)more.addEventListener("click",()=>loadMorePosts(activeChannel));
+  $("bulletin-posts").querySelectorAll("[data-post-ok]").forEach(button=>button.addEventListener("click",async()=>{
+    const postId=button.dataset.postOk,item=state.posts.find(p=>p.id===postId);if(!item)return;
+    const current=Array.isArray(item.okBy)?item.okBy:[];
+    const already=current.includes(profileRef.uid);
+    try{
+      await updateDoc(doc(dbRef,"posts",postId),{okBy:already?arrayRemove(profileRef.uid):arrayUnion(profileRef.uid)});
+      item.okBy=already?current.filter(uid=>uid!==profileRef.uid):[...current,profileRef.uid];
+      renderPosts();
+    }catch(err){console.error(err);showToast("OKスタンプを更新できませんでした。");}
+  }));
   $("bulletin-posts").querySelectorAll("[data-post-edit]").forEach(button=>button.addEventListener("click",async()=>{
     const postId=button.dataset.postEdit,item=state.posts.find(p=>p.id===postId);if(!item)return;
     if(profileRef.role!=="admin"&&item.authorUid!==profileRef.uid)return showToast("編集権限がありません。");

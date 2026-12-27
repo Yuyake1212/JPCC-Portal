@@ -155,3 +155,17 @@ body[data-theme="dark"] .bulletin-comment{background:#202d40}
 .bulletin-post header>div:first-child{display:grid;gap:4px}
 .bulletin-post header time{display:block}
 @media(max-width:560px){.record-actions{width:100%;justify-content:flex-end}.bulletin-post header{flex-direction:row;align-items:center}}
+
+
+/* Small acknowledgement stamp on bulletin posts */
+.post-footer{display:flex;justify-content:flex-end;margin-top:10px}
+.post-ok{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid #d6deea;border-radius:20px;background:transparent;color:#64748b;font-size:10px;line-height:1.3;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.post-ok>span{display:grid;place-items:center;width:14px;height:14px;border-radius:50%;background:#e8edf4;color:#64748b;font-size:9px;font-weight:800}
+.post-ok b{font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}
+.post-ok:hover{border-color:#8ba7dc;background:#f1f5ff;color:#2457d6}
+.post-ok.is-active{border-color:#9bb8f0;background:#eaf1ff;color:#2457d6}
+.post-ok.is-active>span{background:#2457d6;color:#fff}
+body[data-theme="dark"] .post-ok{border-color:#45546a;color:#bdc8d8}
+body[data-theme="dark"] .post-ok>span{background:#344257;color:#d3dceb}
+body[data-theme="dark"] .post-ok.is-active{background:#243a60;border-color:#668bd0;color:#dce8ff}
+body[data-theme="dark"] .post-ok.is-active>span{background:#83aaff;color:#172235}
