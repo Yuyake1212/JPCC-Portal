@@ -121,13 +121,14 @@ service cloud.firestore {
         request.auth.uid == uid &&
         request.resource.data.keys().hasOnly([
           'username', 'realName', 'role', 'status', 'grade',
-          'clubPosition', 'mainTeam', 'otherTeams', 'leaderTeam', 'createdAt'
+          'clubPosition', 'mainTeam', 'otherTeams', 'leaderTeam', 'isLeader', 'createdAt'
         ]) &&
         request.resource.data.username == resource.data.username &&
         request.resource.data.realName == resource.data.realName &&
         request.resource.data.role == resource.data.role &&
         request.resource.data.status == resource.data.status &&
         request.resource.data.get('leaderTeam', '') == resource.data.get('leaderTeam', '') &&
+        request.resource.data.get('isLeader', false) == resource.data.get('isLeader', false) &&
         request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['grade', 'clubPosition', 'mainTeam', 'otherTeams']) &&
         request.resource.data.grade in ['1年生', '2年生', '3年生', '未設定'] &&
