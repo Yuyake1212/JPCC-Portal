@@ -55,6 +55,8 @@ async function openChannel(id){
 export function renderBulletin(){renderChannelList();renderPosts();}
 export async function initBulletin(db,profile){
   dbRef=db;profileRef=profile;
+  const initial=await getDocs(collection(dbRef,"channels"));
+  if(initial.empty&&profile.role==="admin"){const defaults=[["全体連絡","部活全体への連絡"],["プログラミング","プログラミング班"],["イラスト","イラスト班"],["雑談","自由な交流"],["質問・相談","困ったことや相談"]];await Promise.all(defaults.map(([name,description],order)=>addDoc(collection(dbRef,"channels"),{name,description,order,createdAt:serverTimestamp(),createdBy:profile.uid})));}
   $("bulletin-add-channel").classList.toggle("hidden",profile.role!=="admin");
   if(stopChannels)stopChannels();if(stopPosts)stopPosts();
   stopChannels=onSnapshot(query(collection(dbRef,"channels"),orderBy("order")),async snap=>{
