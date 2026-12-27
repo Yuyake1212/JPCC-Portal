@@ -77,10 +77,11 @@
         <button class="tab" data-panel="results"><span class="tab-icon">★</span>大会実績</button>
         <button class="tab" data-panel="schedule"><span class="tab-icon">▣</span>予定</button>
         <button class="tab" data-panel="bulletin"><span class="tab-icon">▤</span>掲示板</button>
-        <button class="tab admin-only hidden" data-panel="admin"><span class="tab-icon">⚙</span>管理</button>
+        <button class="tab admin-only hidden" data-panel="admin"><span class="tab-icon">⚙</span>管理<span id="admin-pending-badge" class="admin-pending-badge hidden">0</span></button>
       </nav>
       <section id="panel-home" class="panel">
         <div class="section-head"><div><span class="eyebrow">OVERVIEW</span><h2>部活ダッシュボード</h2></div><span class="live-label"><i></i> CONNECTED</span></div>
+        <button id="pending-dashboard-alert" class="pending-notice pending-dashboard-notice hidden" type="button" data-go="admin"><span class="pending-notice-icon">!</span><span class="pending-notice-copy"><strong>仮登録の申請が届いています</strong><small>管理者による確認・承認が必要です</small></span><span class="pending-notice-count"><b id="pending-dashboard-count">0</b>人 <span>確認する →</span></span></button>
         <div class="stat-grid"><article class="stat-card"><span>登録メンバー</span><strong id="stat-members">—</strong><small>ACTIVE MEMBERS</small></article><article class="stat-card"><span>今後の予定</span><strong id="stat-events">—</strong><small>UPCOMING EVENTS</small></article><article class="stat-card"><span>大会実績</span><strong id="stat-results">—</strong><small>RECORDED RESULTS</small></article></div>
         <div class="content-grid"><article class="surface"><div class="surface-head"><h3>直近の予定</h3><button class="text-button" data-go="schedule">すべて見る →</button></div><div id="home-events" class="empty-state">予定を読み込んでいます...</div></article><article class="surface"><div class="surface-head"><h3>最近の大会実績</h3><button class="text-button" data-go="results">すべて見る →</button></div><div id="home-results" class="empty-state">実績を読み込んでいます...</div></article></div>
       </section>
@@ -158,6 +159,7 @@
       </section>
       <section id="panel-admin" class="panel hidden">
         <div class="section-head"><div><span class="eyebrow">ADMINISTRATION</span><h2>管理者コンソール</h2><p>仮登録の承認、部員情報、権限を管理します。</p></div></div>
+        <div id="pending-admin-alert" class="pending-admin-alert hidden"><span class="pending-admin-alert-icon">!</span><div><strong>未対応の仮登録があります</strong><p><b id="pending-admin-alert-count">0</b>人の申請を確認してください。</p></div></div>
         <div class="admin-grid"><article class="surface"><div class="surface-head"><h3>承認待ち</h3><span id="pending-count" class="count-pill">0</span></div><div id="pending-list" class="list-area"></div></article><article class="surface admin-flow-note"><span class="eyebrow">MEMBER ONBOARDING</span><h3>部員の登録方法</h3><p>通常は部員本人に仮登録してもらい、ここで申請内容を確認して承認してください。個別登録が必要な場合は、管理者に相談して運用します。</p></article></div>
         <article class="surface admin-members"><div class="surface-head"><h3>登録メンバー</h3></div><div id="members-list" class="list-area"></div></article>
       </section>
