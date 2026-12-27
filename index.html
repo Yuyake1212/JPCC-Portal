@@ -57,7 +57,7 @@
     <section id="portal-view" class="hidden">
       <div class="welcome-row"><div><span class="eyebrow">YOUR CLUB WORKSPACE</span><h1>おかえりなさい、<span id="welcome-name">部員</span>さん。</h1><p>今日の活動と、部活の最新情報を確認しましょう。</p></div><div class="date-chip" id="today-label"></div></div>
       <nav class="tabs" aria-label="メインメニュー">
-        <button class="tab active" data-panel="home">概要</button><button class="tab" data-panel="attendance">出欠</button><button class="tab" data-panel="results">大会実績</button><button class="tab" data-panel="schedule">予定</button><button class="tab" data-panel="profile">プロフィール</button><button class="tab" data-panel="settings">設定</button><button class="tab admin-only hidden" data-panel="admin">管理</button>
+        <button class="tab active" data-panel="home">概要</button><button class="tab" data-panel="attendance">出欠</button><button class="tab" data-panel="results">大会実績</button><button class="tab" data-panel="schedule">予定</button><button class="tab" data-panel="bulletin">掲示板</button><button class="tab" data-panel="profile">プロフィール</button><button class="tab" data-panel="settings">設定</button><button class="tab admin-only hidden" data-panel="admin">管理</button>
       </nav>
       <section id="panel-home" class="panel">
         <div class="section-head"><div><span class="eyebrow">OVERVIEW</span><h2>部活ダッシュボード</h2></div><span class="live-label"><i></i> CONNECTED</span></div>
@@ -85,6 +85,13 @@
         <div class="section-head"><div><span class="eyebrow">SCHEDULE</span><h2>スケジュール</h2><p>練習・大会・イベントの日程を確認します。</p></div></div>
         <form id="schedule-form" class="inline-form admin-form"><label>予定名<input id="schedule-title" required maxlength="80" placeholder="例：校内発表会"></label><label>日付<input id="schedule-date" type="date" required></label><label>種類<select id="schedule-type"><option>練習</option><option>大会</option><option>イベント</option><option>その他</option></select></label><label class="grow">詳細<input id="schedule-note" maxlength="160" placeholder="場所・集合時間など"></label><button class="btn btn-primary" type="submit">予定を追加</button></form>
         <div class="surface"><div class="surface-head"><h3>予定一覧</h3></div><div id="schedule-list" class="list-area"></div></div>
+      </section>
+      <section id="panel-bulletin" class="panel hidden">
+        <div class="section-head"><div><span class="eyebrow">MEMBER COMMUNITY</span><h2>部員掲示板</h2><p>チャネルごとに情報共有や質問、雑談ができます。</p></div><button id="bulletin-add-channel" class="btn btn-primary hidden" type="button">＋ チャネルを作成</button></div>
+        <div class="bulletin-layout">
+          <aside class="surface bulletin-sidebar"><div class="surface-head"><h3>チャネル</h3><span class="eyebrow">CHANNELS</span></div><div id="bulletin-channels" class="channel-list"><div class="empty-state">読み込み中...</div></div></aside>
+          <div class="surface bulletin-main"><div id="bulletin-posts" class="bulletin-posts"><div class="empty-state">チャネルを選択してください。</div></div><form id="bulletin-post-form" class="bulletin-compose"><label for="bulletin-post-body">新しい投稿</label><textarea id="bulletin-post-body" maxlength="2000" rows="3" placeholder="部員みんなに共有したいことを書きましょう..." required></textarea><button class="btn btn-primary" type="submit">投稿する</button></form></div>
+        </div>
       </section>
       <section id="panel-profile" class="panel hidden">
         <div class="section-head"><div><span class="eyebrow">MY ACCOUNT</span><h2>プロフィール</h2><p>あなたのアカウント情報と、部活動プロフィールを確認できます。</p></div><button id="my-profile-edit" class="btn btn-primary" type="button">プロフィールを編集</button></div>
@@ -115,7 +122,7 @@
       </section>
       <section id="panel-admin" class="panel hidden">
         <div class="section-head"><div><span class="eyebrow">ADMINISTRATION</span><h2>管理者コンソール</h2><p>仮登録の承認、部員情報、権限を管理します。</p></div></div>
-        <div class="admin-grid"><article class="surface"><div class="surface-head"><h3>承認待ち</h3><span id="pending-count" class="count-pill">0</span></div><div id="pending-list" class="list-area"></div></article><article class="surface"><div class="surface-head"><h3>部員を登録</h3></div><form id="member-form" class="form-stack compact"><label>ユーザー名<input id="member-username" required pattern="[a-zA-Z0-9_]+" minlength="3" maxlength="24"></label><label>Firebase UID<input id="member-uid" required placeholder="AuthenticationのUID"></label><label>本名<input id="member-name" required maxlength="50"></label><label>権限<select id="member-role"><option value="member">部員</option><option value="admin">管理者</option></select></label><button class="btn btn-primary" type="submit">部員を登録</button></form><p class="fineprint">先にFirebase Authenticationでアカウントを作成してください。</p></article></div>
+        <div class="admin-grid"><article class="surface"><div class="surface-head"><h3>承認待ち</h3><span id="pending-count" class="count-pill">0</span></div><div id="pending-list" class="list-area"></div></article><article class="surface admin-flow-note"><span class="eyebrow">MEMBER ONBOARDING</span><h3>部員の登録方法</h3><p>通常は部員本人に仮登録してもらい、ここで申請内容を確認して承認してください。個別登録が必要な場合は、管理者に相談して運用します。</p></article></div>
         <article class="surface admin-members"><div class="surface-head"><h3>登録メンバー</h3></div><div id="members-list" class="list-area"></div></article>
       </section>
       <footer class="portal-footer"><span>JPCC-PORTAL / PC CLUB MANAGEMENT</span><button id="logout-btn" class="text-button">ログアウト ↗</button></footer>
