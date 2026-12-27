@@ -91,6 +91,16 @@
           <div id="attendance-grade-tabs" class="attendance-grade-tabs" aria-label="学年別表示"></div>
         </div>
         <div id="attendance-summary" class="attendance-summary"></div>
+        <details class="attendance-preset-manager">
+          <summary>よく使う参加時間を登録・管理</summary>
+          <form id="attendance-preset-form" class="attendance-preset-form">
+            <label>パターン名<input id="attendance-preset-name" maxlength="20" placeholder="例：いつもの時間" required></label>
+            <label>開始<input id="attendance-preset-start" type="time" value="09:00" required></label>
+            <label>終了<input id="attendance-preset-end" type="time" value="12:00" required></label>
+            <button class="btn btn-primary" type="submit">時間を登録</button>
+          </form>
+          <div id="attendance-preset-list" class="attendance-preset-list"><span class="attendance-hint">登録した時間パターンは自分だけが使えます。</span></div>
+        </details>
         <div class="surface attendance-surface">
           <div class="surface-head"><h3>部員の出欠一覧</h3><span class="attendance-hint">自分の名前は先頭に表示</span></div>
           <div id="attendance-list" class="attendance-list"><div class="empty-state">出欠を読み込んでいます...</div></div>
@@ -102,8 +112,8 @@
         <div class="surface"><div class="surface-head"><h3>大会実績一覧</h3></div><div id="results-list" class="list-area"></div></div>
       </section>
       <section id="panel-schedule" class="panel hidden">
-        <div class="section-head"><div><span class="eyebrow">SCHEDULE</span><h2>スケジュール</h2><p>練習・大会・イベントの日程を確認します。</p></div></div>
-        <form id="schedule-form" class="inline-form schedule-form"><label>予定名<input id="schedule-title" required maxlength="80" placeholder="例：校内発表会"></label><label>日付<input id="schedule-date" type="date" required></label><label>種類<select id="schedule-type"><option>練習</option><option>大会</option><option>イベント</option><option>その他</option></select></label><label class="grow">詳細<input id="schedule-note" maxlength="160" placeholder="場所・集合時間など"></label><button class="btn btn-primary" type="submit">予定を追加</button><p class="schedule-form-note">承認済みの部員なら誰でも追加できます。</p></form>
+        <div class="section-head"><div><span class="eyebrow">SCHEDULE</span><h2>スケジュール</h2><p>参加・大会・イベントの日程を確認します。</p></div></div>
+        <form id="schedule-form" class="inline-form schedule-form"><label>予定名<input id="schedule-title" required maxlength="80" placeholder="例：校内発表会"></label><label>日付<input id="schedule-date" type="date" required></label><label>種類<select id="schedule-type"><option>参加</option><option>大会</option><option>イベント</option><option>その他</option></select></label><label class="grow">詳細<input id="schedule-note" maxlength="160" placeholder="場所・集合時間など"></label><button class="btn btn-primary" type="submit">予定を追加</button><p class="schedule-form-note">承認済みの部員なら誰でも追加できます。</p></form>
         <article class="surface schedule-calendar-surface">
           <div class="schedule-calendar-heading"><div><span class="eyebrow">MONTH VIEW</span><h3 id="schedule-month-label">----</h3></div><div class="calendar-controls"><button id="schedule-prev-month" type="button" aria-label="前の月">←</button><button id="schedule-today" type="button">今月</button><button id="schedule-next-month" type="button" aria-label="次の月">→</button></div></div>
           <div class="schedule-calendar-weekdays" aria-hidden="true"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
