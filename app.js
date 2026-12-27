@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, addDoc, getDocs, query, orderBy, where, serverTimestamp, limit } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, getDocs, query, orderBy, where, serverTimestamp, limit } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { initUnread, markPanelRead } from "./unread.js";
 import { initBulletin, renderBulletin } from "./bulletin.js";
 
@@ -207,7 +207,34 @@ async function loadAttendance(){
   }
 }
 $("result-form").addEventListener("submit",async e=>{e.preventDefault();try{await addDoc(collection(db,"results"),{eventName:$("result-event").value.trim(),date:$("result-date").value,rank:$("result-rank").value.trim(),memberName:currentProfile.realName,uid:currentProfile.uid,createdAt:serverTimestamp()});$("result-form").reset();toast("大会実績を追加しました");loadResults();}catch(err){console.error(err);toast(errorText(err));}});
-async function loadResults(){try{const rows=await getRows("results","date");renderRows("results-list",rows,"大会実績はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.eventName)}</strong><small>${safe(r.memberName||"")} · ${dateText(r.date)}</small></div><div class="list-meta">${safe(r.rank)}<br>${dateText(r.date)}</div></div>`);}catch(e){console.error(e);}}
+async function editResult(id){
+  const ref=doc(db,"results",id),snap=await getDoc(ref);if(!snap.exists())return toast("大会実績が見つかりません。");
+  const data=snap.data();if(currentProfile.role!=="admin"&&data.uid!==currentProfile.uid)return toast("編集権限がありません。");
+  const eventName=prompt("大会名",data.eventName);if(eventName===null)return;
+  const date=prompt("開催日（YYYY-MM-DD）",data.date);if(date===null)return;
+  const rank=prompt("結果",data.rank);if(rank===null)return;
+  if(!eventName.trim()||eventName.trim().length>80||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!rank.trim()||rank.trim().length>60)return toast("入力内容を確認してください。");
+  try{await updateDoc(ref,{eventName:eventName.trim(),date,rank:rank.trim()});toast("大会実績を更新しました。");await loadResults();}
+  catch(err){console.error(err);toast(errorText(err));}
+}
+async function deleteResult(id){
+  const ref=doc(db,"results",id),snap=await getDoc(ref);if(!snap.exists())return toast("大会実績が見つかりません。");
+  const data=snap.data();if(currentProfile.role!=="admin"&&data.uid!==currentProfile.uid)return toast("削除権限がありません。");
+  if(!confirm("この大会実績を削除しますか？"))return;
+  try{await deleteDoc(ref);toast("大会実績を削除しました。");await loadResults();}
+  catch(err){console.error(err);toast(errorText(err));}
+}
+async function loadResults(){
+  try{
+    const rows=await getRows("results","date");
+    renderRows("results-list",rows,"大会実績はまだありません。",r=>{
+      const editable=currentProfile.role==="admin"||r.uid===currentProfile.uid;
+      return `<div class="list-row"><div class="list-main"><strong>${safe(r.eventName)}</strong><small>${safe(r.memberName||"")} · ${dateText(r.date)}</small></div><div class="list-meta">${safe(r.rank)}<br>${dateText(r.date)}</div>${editable?`<div class="record-actions"><button type="button" class="muted-button" data-result-edit="${safe(r.id)}">編集</button><button type="button" class="danger-button" data-result-delete="${safe(r.id)}">削除</button></div>`:""}</div>`;
+    });
+    $("results-list").querySelectorAll("[data-result-edit]").forEach(b=>b.addEventListener("click",()=>editResult(b.dataset.resultEdit)));
+    $("results-list").querySelectorAll("[data-result-delete]").forEach(b=>b.addEventListener("click",()=>deleteResult(b.dataset.resultDelete)));
+  }catch(e){console.error(e);toast("大会実績を読み込めませんでした。");}
+}
 $("schedule-form").addEventListener("submit",async e=>{e.preventDefault();if(currentProfile.role!=="admin")return;try{await addDoc(collection(db,"schedules"),{title:$("schedule-title").value.trim(),date:$("schedule-date").value,type:$("schedule-type").value,note:$("schedule-note").value.trim(),createdBy:currentProfile.uid,createdAt:serverTimestamp()});$("schedule-form").reset();toast("予定を追加しました");loadSchedule();}catch(err){console.error(err);toast(errorText(err));}});
 async function loadSchedule(){try{const rows=await getRows("schedules","date");renderRows("schedule-list",rows,"予定はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.title)}</strong><small>${safe(r.note||"詳細なし")}</small></div><div class="list-meta"><span class="tag">${safe(r.type)}</span><br>${dateText(r.date)}</div></div>`);}catch(e){console.error(e);}}
 
