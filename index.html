@@ -178,7 +178,7 @@
         <label>部活内の役職<select id="edit-position" required><option>部長</option><option>副部長</option><option>部員</option></select></label>
         <label>メイン活動班<select id="edit-main-team" required><option>プログラミング</option><option>イラスト</option><option>動画編集</option><option>音楽</option><option>RPG</option><option>未設定</option></select></label>
         <label>掛け持ち・その他の活動<input id="edit-other-teams" maxlength="120" placeholder="任意"></label>
-        <label id="edit-leader-team-field" class="admin-only hidden">班長の班（管理者のみ設定）<input id="edit-leader-team" maxlength="20" placeholder="例：1班（空欄なら班長ではない）"></label>
+        <label id="edit-is-leader-field" class="admin-only hidden leader-checkbox-label"><input id="edit-is-leader" type="checkbox"> <span><strong>班長に設定する</strong><small>メイン活動班は上のタグを使用します。</small></span></label>
         <button class="btn btn-primary" type="submit">プロフィールを保存</button>
       </form>
     </section>
