@@ -25,6 +25,7 @@ export async function markPanelRead(panel){
   const now=Timestamp.now();
   await setDoc(doc(dbRef,"readStates",profileRef.uid,"items",panel),{lastViewedAt:now});
   badgeFor(panel,0);
+  window.dispatchEvent(new CustomEvent("jpcc-panel-read",{detail:panel}));
 }
 export function initUnread(db,profile){
   listeners.forEach(stop=>stop());listeners=[];
