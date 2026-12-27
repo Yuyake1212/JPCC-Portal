@@ -39,7 +39,7 @@ service cloud.firestore {
         request.resource.data.role == 'member' &&
         request.resource.data.status == 'pending' &&
         request.auth.token.email == request.resource.data.username + '@jpcc-portal.firebaseapp.com';
-      allow create: if signedIn() && request.auth.uid == uid &&
+      allow update: if signedIn() && request.auth.uid == uid &&
         request.resource.data.keys().hasOnly(['username','realName','role','status','grade','clubPosition','mainTeam','otherTeams','createdAt']) &&
         request.resource.data.username == resource.data.username &&
         request.resource.data.realName == resource.data.realName &&
