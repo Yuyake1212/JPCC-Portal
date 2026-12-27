@@ -140,7 +140,8 @@ async function saveAttendance(uid){
   const member=attendanceMembers.find(m=>m.uid===uid);
   if(!member)return;
   const date=$("attendance-date").value;
-  const ref=doc(db,"attendance",`${date}_${uid}`);
+  const previous=attendanceRecords.get(uid);
+  const ref=doc(db,"attendance",previous?.id||`${date}_${uid}`);
   try{
     const existing=await getDoc(ref);
     const values={
@@ -159,20 +160,22 @@ async function saveAttendance(uid){
   }
 }
 let attendanceMembers=[];
+let attendanceRecords=new Map();
 async function loadAttendance(){
   const target=$("attendance-list");
   target.innerHTML='<div class="empty-state">出欠を読み込んでいます...</div>';
   try{
     const date=$("attendance-date").value||localDateValue();
     if(!$("attendance-date").value)$("attendance-date").value=date;
-    if(attendanceGradeFilter===null)attendanceGradeFilter=currentProfile.grade||"all";
+    if(attendanceGradeFilter===null)attendanceGradeFilter=["1年生","2年生","3年生"].includes(currentProfile.grade)?currentProfile.grade:"all";
     await syncAttendanceDirectory();
     const [membersSnap,recordsSnap]=await Promise.all([
       getDocs(collection(db,"memberDirectory")),
       getDocs(query(collection(db,"attendance"),where("date","==",date)))
     ]);
     attendanceMembers=membersSnap.docs.map(d=>({uid:d.id,...d.data()}));
-    const records=new Map(recordsSnap.docs.map(d=>[d.data().uid,d.data()]));
+    attendanceRecords=new Map(recordsSnap.docs.map(d=>[d.data().uid,{id:d.id,...d.data()}]));
+    const records=attendanceRecords;
     attendanceMembers.sort((a,b)=>{
       if(a.uid===currentProfile.uid)return -1;
       if(b.uid===currentProfile.uid)return 1;
