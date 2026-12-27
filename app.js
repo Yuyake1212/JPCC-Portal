@@ -239,7 +239,7 @@ async function deleteResult(id){
   try{await deleteDoc(ref);toast("大会実績を削除しました。");await loadResults();}
   catch(err){console.error(err);toast(errorText(err));}
 }
-async function actionMenu(kind,id){return `<details class="action-menu"><summary aria-label="項目の操作">…</summary><div class="action-menu-items"><button type="button" data-${kind}-edit="${safe(id)}">編集</button><button type="button" class="danger" data-${kind}-delete="${safe(id)}">削除</button></div></details>`;}
+function actionMenu(kind,id){return `<details class="action-menu"><summary aria-label="項目の操作">…</summary><div class="action-menu-items"><button type="button" data-${kind}-edit="${safe(id)}">編集</button><button type="button" class="danger" data-${kind}-delete="${safe(id)}">削除</button></div></details>`;}
 function loadResults(){
   try{
     const rows=await getRows("results","date");
