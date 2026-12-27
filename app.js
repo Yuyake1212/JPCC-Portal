@@ -240,7 +240,7 @@ async function deleteResult(id){
   catch(err){console.error(err);toast(errorText(err));}
 }
 function actionMenu(kind,id){return `<details class="action-menu"><summary aria-label="項目の操作">…</summary><div class="action-menu-items"><button type="button" data-${kind}-edit="${safe(id)}">編集</button><button type="button" class="danger" data-${kind}-delete="${safe(id)}">削除</button></div></details>`;}
-function loadResults(){
+async function loadResults(){
   try{
     const rows=await getRows("results","date");
     renderRows("results-list",rows,"大会実績はまだありません。",r=>{
