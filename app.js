@@ -185,7 +185,7 @@ async function loadAttendance(){
   try{
     const date=$("attendance-date").value||localDateValue();
     if(!$("attendance-date").value)$("attendance-date").value=date;
-    if(attendanceGradeFilter===null)attendanceGradeFilter=["1年生","2年生","3年生"].includes(currentProfile.grade)?currentProfile.grade:"all";
+    if(attendanceGradeFilter===null)attendanceGradeFilter="mine";
     await syncAttendanceDirectory();
     const [membersSnap,recordsSnap]=await Promise.all([
       getDocs(collection(db,"memberDirectory")),
