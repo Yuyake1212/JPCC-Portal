@@ -351,3 +351,4 @@ $("compact-setting").addEventListener("change",e=>{localStorage.setItem("jpcc-co
   document.body.dataset.theme=theme;
   document.body.classList.toggle("compact-view",compact);
 })();
+\n\n// PWA: register the app shell service worker.\nif ("serviceWorker" in navigator) {\n  window.addEventListener("load", () => {\n    navigator.serviceWorker.register("./sw.js").catch(error => console.warn("Service worker registration failed:", error));\n  });\n}\n
