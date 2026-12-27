@@ -185,7 +185,7 @@ async function loadAttendance(){
   try{
     const date=$("attendance-date").value||localDateValue();
     if(!$("attendance-date").value)$("attendance-date").value=date;
-    if(attendanceGradeFilter===null)attendanceGradeFilter="mine";
+    if(attendanceGradeFilter===null)attendanceGradeFilter=currentProfile.grade||"all";
     await syncAttendanceDirectory();
     const [membersSnap,recordsSnap]=await Promise.all([
       getDocs(collection(db,"memberDirectory")),
@@ -200,11 +200,11 @@ async function loadAttendance(){
       const order={"1年生":1,"2年生":2,"3年生":3,"未設定":4};
       return (order[a.grade]||9)-(order[b.grade]||9)||String(a.realName).localeCompare(String(b.realName),"ja");
     });
-    const gradeTabs=[["all","全学年"],["mine","自分の学年"]];
+    const gradeTabs=[["all","全学年"],["1年生","1年生"],["2年生","2年生"],["3年生","3年生"]];
     $("attendance-grade-tabs").innerHTML=gradeTabs.map(([value,label])=>`<button type="button" class="attendance-grade-tab ${attendanceGradeFilter===value?"active":""}" data-attendance-grade="${value}">${label}</button>`).join("");
     const filtered=attendanceGradeFilter==="all"
       ?attendanceMembers
-      :attendanceMembers.filter(m=>m.uid===currentProfile.uid||(currentProfile.grade&&m.grade===currentProfile.grade));
+      :attendanceMembers.filter(m=>m.grade===attendanceGradeFilter);
     const visible=[...filtered].sort((a,b)=>a.uid===currentProfile.uid?-1:b.uid===currentProfile.uid?1:0);
     const counts={present:0,absent:0,pending:0};
     visible.forEach(m=>{
