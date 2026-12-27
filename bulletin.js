@@ -1,4 +1,4 @@
-import { collection, doc, addDoc, setDoc, getDoc, getDocs, query, orderBy, where, onSnapshot, serverTimestamp, Timestamp, limit } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { collection, doc, addDoc, setDoc, getDoc, getDocs, query, orderBy, where, onSnapshot, serverTimestamp, Timestamp, limit, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 let dbRef=null, profileRef=null, channels=[], posts=[], activeChannel=null, stopChannels=null, stopPosts=null;
 const $=id=>document.getElementById(id);
@@ -20,6 +20,26 @@ function renderChannelList(){
   if(tab){let b=tab.querySelector(".unread-badge");if(!b){b=document.createElement("span");b.className="unread-badge";tab.appendChild(b);}b.textContent=total>99?"99+":String(total);b.classList.toggle("hidden",total===0);}
   $("bulletin-channels").innerHTML=channels.map(c=>{const n=channelUnread(c);return `<button class="channel-item ${activeChannel===c.id?"active":""}" data-channel="${safe(c.id)}"><span><strong>${safe(c.name)}</strong><small>${safe(c.description||"")}</small></span>${n?'<b class="channel-unread">'+n+'</b>':""}</button>`;}).join("")||'<p class="empty-state">チャネルはまだありません。管理者が作成できます。</p>';
   $("bulletin-channels").querySelectorAll("[data-channel]").forEach(b=>b.addEventListener("click",()=>openChannel(b.dataset.channel)));
+  if(profileRef.role==="admin"){
+    $("bulletin-channels").querySelectorAll("[data-channel]").forEach(button=>{
+      const channel=channels.find(c=>c.id===button.dataset.channel);if(!channel)return;
+      const edit=document.createElement("button");edit.type="button";edit.className="channel-manage";edit.textContent="編集";
+      edit.addEventListener("click",async()=>{
+        const name=prompt("チャネル名",channel.name);if(!name?.trim())return;
+        const description=prompt("説明",channel.description||"")||"";
+        if(name.trim().length>30||description.length>100)return showToast("文字数が上限を超えています。");
+        try{await updateDoc(doc(dbRef,"channels",channel.id),{name:name.trim(),description:description.trim()});showToast("チャネルを更新しました。");}
+        catch(err){console.error(err);showToast("更新できませんでした。");}
+      });
+      const remove=document.createElement("button");remove.type="button";remove.className="channel-manage channel-remove";remove.textContent="削除";
+      remove.addEventListener("click",async()=>{
+        if(!confirm("このチャネルを削除しますか？投稿もチャネル一覧から見えなくなります。"))return;
+        try{await deleteDoc(doc(dbRef,"channels",channel.id));if(activeChannel===channel.id)activeChannel=null;showToast("チャネルを削除しました。");}
+        catch(err){console.error(err);showToast("削除できませんでした。");}
+      });
+      button.after(edit,remove);
+    });
+  }
 }
 function renderPosts(){
   const rows=posts.filter(p=>p.channelId===activeChannel).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
