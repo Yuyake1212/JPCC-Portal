@@ -345,3 +345,18 @@ body[data-theme="dark"] .attendance-quick-description,body[data-theme="dark"] .a
 body[data-theme="dark"] .attendance-quick-label,body[data-theme="dark"] .attendance-quick-times label{color:#d3dceb}
 body[data-theme="dark"] .attendance-quick-label select,body[data-theme="dark"] .attendance-quick-times input{background:#111c2b;color:#edf2fa;border-color:#45546a}
 @media(max-width:420px){.attendance-quick-card{padding:22px 18px;border-radius:16px}.attendance-quick-top{align-items:flex-start;flex-direction:column}.attendance-quick-times{gap:7px}}
+
+
+/* Pending registration visibility */
+.admin-pending-badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:20px;background:#f05b68;color:#fff;font-size:10px;font-weight:900;line-height:1;box-shadow:0 0 0 3px #f05b681c}
+.pending-notice{width:100%;display:flex;align-items:center;gap:14px;margin:0 0 20px;padding:16px 18px;border:1px solid #e6a33b66;border-radius:14px;background:linear-gradient(100deg,#f5a6231b,#f05b6810);color:var(--text);text-align:left;cursor:pointer;transition:transform .16s,border-color .16s}
+.pending-notice:hover{transform:translateY(-2px);border-color:#e6a33b}
+.pending-notice-icon,.pending-admin-alert-icon{flex:0 0 36px;width:36px;height:36px;display:grid;place-items:center;border-radius:11px;background:#e6a33b;color:#241806;font-size:21px;font-weight:900}
+.pending-notice-copy{display:grid;gap:4px;min-width:0;flex:1}.pending-notice-copy strong{font-size:13px}.pending-notice-copy small{font-size:10px;color:var(--muted)}
+.pending-notice-count{display:grid;justify-items:end;gap:2px;color:#e6a33b;font-size:11px;font-weight:800;white-space:nowrap}.pending-notice-count b{font-size:22px;line-height:1}.pending-notice-count span{font-size:10px}
+.pending-admin-alert{display:flex;align-items:center;gap:12px;margin:-8px 0 16px;padding:13px 16px;border:1px solid #e6a33b70;border-radius:12px;background:#e6a33b12}.pending-admin-alert strong{font-size:12px}.pending-admin-alert p{margin:3px 0 0;color:var(--muted);font-size:11px}.pending-admin-alert p b{color:#e6a33b;font-size:16px}
+#pending-list .list-row{border-color:#e6a33b50;border-left:4px solid #e6a33b;background:linear-gradient(100deg,#e6a33b10,#ffffff05);padding:16px}
+#pending-list .list-main strong{font-size:14px}#pending-list .list-main>small{display:block;margin-top:4px}
+#pending-list [data-approve]{padding:10px 14px;border-color:#e6a33b;color:#e6a33b;background:#e6a33b12;font-weight:800;white-space:nowrap}
+body[data-theme="dark"] .pending-notice{color:#edf2fa}
+@media(max-width:560px){.pending-notice{gap:9px;padding:13px}.pending-notice-icon,.pending-admin-alert-icon{width:31px;height:31px;flex-basis:31px}.pending-notice-copy strong{font-size:11px}.pending-notice-copy small{font-size:9px}.pending-notice-count b{font-size:19px}#pending-list .list-row{align-items:stretch;flex-direction:column}#pending-list [data-approve]{width:100%}}
