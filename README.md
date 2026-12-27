@@ -18,13 +18,14 @@ GitHub Pages + Firebase Authentication + Cloud Firestore で動作するPC部向
 5. Authentication > Sign-in method で Email/Password を有効にする。
 6. Authentication > Users から最初の管理者アカウントを作成する。メール欄は `最初のユーザー名@プロジェクトID.firebaseapp.com` の形式、パスワードは管理者本人が設定する。
 7. 作成した管理者のUIDをコピーし、Firestoreの `admins` コレクションにドキュメントID=そのUIDの空ドキュメントを作成する。
-8. 同じUIDで `users` コレクションに以下のフィールドを作成する。
+8. `usernames` コレクションにドキュメントID=管理者ユーザー名（小文字）を作成し、`uid`（string）にそのUID、`createdAt`（timestamp）を設定する。
+9. 同じUIDで `users` コレクションに以下のフィールドを作成する。
    - `username`: 管理者のユーザー名（小文字）
    - `realName`: 管理者の本名
    - `role`: `admin`
    - `status`: `approved`
    - `createdAt`: timestamp
-9. GitHubリポジトリの Settings > Pages で main / root を選択して公開する。
+10. GitHubリポジトリの Settings > Pages で main / root を選択して公開する。
 
 ## アカウント運用
 - 部員の仮登録はアプリから行い、管理者が本人確認後に本名を登録して承認します。
