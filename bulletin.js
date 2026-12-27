@@ -32,13 +32,14 @@ async function openChannel(id){
   const channel=channels.find(c=>c.id===id);if(channel)channel.lastViewedAt=cursor;
   renderChannelList();renderPosts();
 }
+export function renderBulletin(){renderChannelList();renderPosts();}
 export async function initBulletin(db,profile){
   dbRef=db;profileRef=profile;
   $("bulletin-add-channel").classList.toggle("hidden",profile.role!=="admin");
   if(stopChannels)stopChannels();if(stopPosts)stopPosts();
   stopChannels=onSnapshot(query(collection(dbRef,"channels"),orderBy("order")),async snap=>{
     const next=[];
-    for(const d of snap.docs){const c={id:d.id,...d.data()};try{const r=await getDoc(readRef(c.id));c.lastViewedAt=r.exists()?(r.data().lastViewedAt||Timestamp.fromMillis(0)):Timestamp.fromMillis(0);}catch{c.lastViewedAt=Timestamp.fromMillis(0);}next.push(c);}
+    for(const d of snap.docs){const c={id:d.id,...d.data()};try{const r=await getDoc(readRef(c.id));if(r.exists())c.lastViewedAt=r.data().lastViewedAt||Timestamp.fromMillis(0);else{c.lastViewedAt=Timestamp.now();await setDoc(readRef(c.id),{lastViewedAt:c.lastViewedAt});}}catch{c.lastViewedAt=Timestamp.fromMillis(0);}next.push(c);}
     channels=next;renderChannelList();
     if(!activeChannel||!channels.some(c=>c.id===activeChannel)){activeChannel=channels[0]?.id||null;}
     renderPosts();
