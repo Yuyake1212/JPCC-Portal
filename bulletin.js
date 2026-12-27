@@ -22,6 +22,7 @@ function getChannelState(id){
 function channelUnread(channel){
   const cursor=channel.lastViewedAt||Timestamp.fromMillis(0);
   const state=getChannelState(channel.id);
+  if(typeof state.unreadCount==="number")return state.unreadCount;
   return state.posts.reduce((total,p)=>{
     const unreadPost=p.authorUid!==profileRef.uid&&p.createdAt?.toMillis?.()>cursor.toMillis()?1:0;
     const unreadComments=(p.comments||[]).filter(c=>c.authorUid!==profileRef.uid&&c.createdAt?.toMillis?.()>cursor.toMillis()).length;
@@ -84,7 +85,7 @@ function renderPosts(){
     '<div class="bulletin-toolbar"><button type="button" id="bulletin-refresh" class="muted-button">更新</button><span class="eyebrow">最新 '+rows.length+' 件を表示</span></div>'+
     (cards||'<div class="empty-state">このチャネルにはまだ投稿がありません。</div>')+
     (state.hasMore?'<div class="bulletin-more-wrap"><button type="button" id="bulletin-more" class="muted-button">もっと見る（＋20件）</button></div>':'');
-  $("bulletin-refresh").addEventListener("click",()=>loadPosts(activeChannel,true));
+  $("bulletin-refresh").addEventListener("click",async()=>{await loadPosts(activeChannel,true);await refreshUnreadFromServer();renderChannelList();});
   const more=$("bulletin-more");if(more)more.addEventListener("click",()=>loadMorePosts(activeChannel));
   $("bulletin-posts").querySelectorAll("[data-comment-form]").forEach(form=>form.addEventListener("submit",async e=>{
     e.preventDefault();const input=form.querySelector("input");const body=input.value.trim();if(!body||body.length>500)return;
@@ -184,6 +185,7 @@ async function openChannel(id){
   if(channel){
     const now=Timestamp.now();
     channel.lastViewedAt=now;
+    getChannelState(id).unreadCount=0;
     try{await setDoc(readRef(id),{lastViewedAt:now});}
     catch(err){console.error(err);showToast("既読状態を保存できませんでした。");}
   }
