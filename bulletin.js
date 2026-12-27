@@ -12,7 +12,7 @@ async function getCursor(id){
 }
 function channelUnread(channel){
   const state=channel.lastViewedAt||Timestamp.fromMillis(0);
-  return posts.filter(p=>p.channelId===channel.id&&p.authorUid!==profileRef.uid&&p.createdAt?.toMillis?.()>state.toMillis()).length;
+  return posts.reduce((total,p)=>{if(p.channelId!==channel.id)return total;const newPost=p.authorUid!==profileRef.uid&&p.createdAt?.toMillis?.()>state.toMillis()?1:0;const newComments=(p.comments||[]).filter(c=>c.authorUid!==profileRef.uid&&c.createdAt?.toMillis?.()>state.toMillis()).length;return total+newPost+newComments;},0);
 }
 function renderChannelList(){
   const total=channels.reduce((n,c)=>n+channelUnread(c),0);
