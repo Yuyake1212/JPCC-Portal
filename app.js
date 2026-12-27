@@ -68,8 +68,141 @@ async function loadDashboard(){
     $("home-results").textContent="大会実績を読み込めません。権限設定を確認してください。";
   }
 }
-$("attendance-form").addEventListener("submit",async e=>{e.preventDefault();try{await addDoc(collection(db,"attendance"),{uid:currentProfile.uid,memberName:currentProfile.realName,date:$("attendance-date").value,status:$("attendance-status").value,note:$("attendance-note").value.trim(),createdAt:serverTimestamp()});$("attendance-note").value="";toast("出欠を記録しました");loadAttendance();}catch(err){console.error(err);toast(errorText(err));}});
-async function loadAttendance(){try{const snap=await getDocs(query(collection(db,"attendance"),where("uid","==",currentProfile.uid),orderBy("date","desc"),limit(50)));const rows=snap.docs.map(d=>d.data());renderRows("attendance-list",rows,"出欠記録はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${dateText(r.date)}</strong><small>${safe(r.note||"メモなし")}</small></div><span class="tag">${safe(r.status)}</span></div>`);}catch(e){console.error(e);$("attendance-list").textContent="出欠を読み込めません。";}}
+let attendanceGradeFilter = null;
+function localDateValue(date=new Date()){
+  const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,"0"),d=String(date.getDate()).padStart(2,"0");
+  return `${y}-${m}-${d}`;
+}
+$("attendance-date").value=localDateValue();
+$("attendance-date").addEventListener("change",loadAttendance);
+$("attendance-grade-tabs").addEventListener("click",e=>{
+  const button=e.target.closest("[data-attendance-grade]");
+  if(!button)return;
+  attendanceGradeFilter=button.dataset.attendanceGrade;
+  loadAttendance();
+});
+async function syncAttendanceDirectory(){
+  if(currentProfile.role==="admin"){
+    const snap=await getDocs(query(collection(db,"users"),where("status","==","approved")));
+    await Promise.all(snap.docs.map(member=>{
+      const data=member.data();
+      return setDoc(doc(db,"memberDirectory",member.id),{
+        realName:data.realName||"氏名未登録",
+        grade:data.grade||"未設定",
+        updatedAt:serverTimestamp()
+      });
+    }));
+  }else{
+    await setDoc(doc(db,"memberDirectory",currentProfile.uid),{
+      realName:currentProfile.realName||"氏名未登録",
+      grade:currentProfile.grade||"未設定",
+      updatedAt:serverTimestamp()
+    });
+  }
+}
+function attendanceStatusTag(status){
+  const cls=status==="出席"?"attendance-present":status==="欠席"?"attendance-absent":"attendance-pending";
+  return `<span class="attendance-status ${cls}">${safe(status||"未入力")}</span>`;
+}
+function renderAttendanceMember(member,record){
+  const own=member.uid===currentProfile.uid;
+  const editable=own||currentProfile.role==="admin";
+  const status=record?.status||"未入力";
+  const start=record?.startTime||"09:00";
+  const end=record?.endTime||"12:00";
+  const timeText=status==="出席"&&record?.startTime&&record?.endTime?`${safe(record.startTime)}〜${safe(record.endTime)}`:"時間指定なし";
+  return `<article class="attendance-member ${own?"attendance-own":""}" data-attendance-row="${safe(member.uid)}">
+    <div class="attendance-member-info">
+      <div class="attendance-member-name">${safe(member.realName)} ${own?'<span class="attendance-you">あなた</span>':""}</div>
+      <div class="attendance-member-grade">${safe(member.grade||"学年未設定")}</div>
+    </div>
+    <div class="attendance-member-controls">
+      ${editable?`<label class="attendance-control-label">出欠<select data-attendance-status>${["未入力","出席","欠席"].map(v=>`<option value="${v}" ${status===v?"selected":""}>${v}</option>`).join("")}</select></label>
+      <div class="attendance-times ${status==="出席"?"":"hidden"}">
+        <label>開始<input type="time" data-start-time value="${safe(start)}"></label>
+        <label>終了<input type="time" data-end-time value="${safe(end)}"></label>
+      </div>
+      <button class="btn btn-primary attendance-save" type="button" data-attendance-save="${safe(member.uid)}">保存</button>`
+      :`<div class="attendance-readonly">${attendanceStatusTag(status)}<span>${timeText}</span></div>`}
+    </div>
+  </article>`;
+}
+async function saveAttendance(uid){
+  const row=document.querySelector(`[data-attendance-row="${CSS.escape(uid)}"]`);
+  if(!row)return;
+  const status=row.querySelector("[data-attendance-status]").value;
+  const startTime=row.querySelector("[data-start-time]").value;
+  const endTime=row.querySelector("[data-end-time]").value;
+  if(status==="出席"&&(!startTime||!endTime||startTime>=endTime)){
+    toast("出席の場合は、終了時刻が開始時刻より後になるよう指定してください。");
+    return;
+  }
+  const member=attendanceMembers.find(m=>m.uid===uid);
+  if(!member)return;
+  const date=$("attendance-date").value;
+  const previous=attendanceRecords.get(uid);
+  const ref=doc(db,"attendance",previous?.id||`${date}_${uid}`);
+  try{
+    const existing=await getDoc(ref);
+    const values={
+      uid,memberName:member.realName,date,status,
+      startTime:status==="出席"?startTime:"",
+      endTime:status==="出席"?endTime:"",
+      updatedAt:serverTimestamp()
+    };
+    if(existing.exists())await updateDoc(ref,values);
+    else await setDoc(ref,{...values,createdAt:serverTimestamp()});
+    toast("出欠を保存しました。");
+    await loadAttendance();
+  }catch(err){
+    console.error(err);
+    toast(err.code==="permission-denied"?"保存できません。Firestoreルールが更新されているか確認してください。":errorText(err));
+  }
+}
+let attendanceMembers=[];
+let attendanceRecords=new Map();
+async function loadAttendance(){
+  const target=$("attendance-list");
+  target.innerHTML='<div class="empty-state">出欠を読み込んでいます...</div>';
+  try{
+    const date=$("attendance-date").value||localDateValue();
+    if(!$("attendance-date").value)$("attendance-date").value=date;
+    if(attendanceGradeFilter===null)attendanceGradeFilter=["1年生","2年生","3年生"].includes(currentProfile.grade)?currentProfile.grade:"all";
+    await syncAttendanceDirectory();
+    const [membersSnap,recordsSnap]=await Promise.all([
+      getDocs(collection(db,"memberDirectory")),
+      getDocs(query(collection(db,"attendance"),where("date","==",date)))
+    ]);
+    attendanceMembers=membersSnap.docs.map(d=>({uid:d.id,...d.data()}));
+    attendanceRecords=new Map(recordsSnap.docs.map(d=>[d.data().uid,{id:d.id,...d.data()}]));
+    const records=attendanceRecords;
+    attendanceMembers.sort((a,b)=>{
+      if(a.uid===currentProfile.uid)return -1;
+      if(b.uid===currentProfile.uid)return 1;
+      const order={"1年生":1,"2年生":2,"3年生":3,"未設定":4};
+      return (order[a.grade]||9)-(order[b.grade]||9)||String(a.realName).localeCompare(String(b.realName),"ja");
+    });
+    const gradeTabs=[["all","全学年"],["1年生","1年"],["2年生","2年"],["3年生","3年"]];
+    $("attendance-grade-tabs").innerHTML=gradeTabs.map(([value,label])=>`<button type="button" class="attendance-grade-tab ${attendanceGradeFilter===value?"active":""}" data-attendance-grade="${value}">${label}</button>`).join("");
+    const filtered=attendanceGradeFilter==="all"?attendanceMembers:attendanceMembers.filter(m=>m.grade===attendanceGradeFilter);
+    const visible=filtered.length?filtered:attendanceMembers.filter(m=>m.uid===currentProfile.uid);
+    const counts={present:0,absent:0,pending:0};
+    attendanceMembers.forEach(m=>{
+      const st=records.get(m.uid)?.status||"未入力";
+      if(st==="出席")counts.present++;else if(st==="欠席")counts.absent++;else counts.pending++;
+    });
+    $("attendance-summary").innerHTML=`<div class="attendance-count"><strong>${counts.present}</strong><span>出席</span></div><div class="attendance-count"><strong>${counts.absent}</strong><span>欠席</span></div><div class="attendance-count"><strong>${counts.pending}</strong><span>未入力</span></div>`;
+    target.innerHTML=visible.map(m=>renderAttendanceMember(m,records.get(m.uid))).join("")||'<div class="empty-state">この学年の部員はまだ登録されていません。</div>';
+    target.querySelectorAll("[data-attendance-status]").forEach(select=>select.addEventListener("change",()=>{
+      const row=select.closest("[data-attendance-row]");
+      row.querySelector(".attendance-times").classList.toggle("hidden",select.value!=="出席");
+    }));
+    target.querySelectorAll("[data-attendance-save]").forEach(button=>button.addEventListener("click",()=>saveAttendance(button.dataset.attendanceSave)));
+  }catch(e){
+    console.error(e);
+    target.innerHTML='<div class="attendance-error">出欠を読み込めませんでした。Firestoreルールが最新か、管理者で一度ログインして名簿を同期したか確認してください。</div>';
+  }
+}
 $("result-form").addEventListener("submit",async e=>{e.preventDefault();try{await addDoc(collection(db,"results"),{eventName:$("result-event").value.trim(),date:$("result-date").value,rank:$("result-rank").value.trim(),memberName:currentProfile.realName,uid:currentProfile.uid,createdAt:serverTimestamp()});$("result-form").reset();toast("大会実績を追加しました");loadResults();}catch(err){console.error(err);toast(errorText(err));}});
 async function loadResults(){try{const rows=await getRows("results","date");renderRows("results-list",rows,"大会実績はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.eventName)}</strong><small>${safe(r.memberName||"")} · ${dateText(r.date)}</small></div><div class="list-meta">${safe(r.rank)}<br>${dateText(r.date)}</div></div>`);}catch(e){console.error(e);}}
 $("schedule-form").addEventListener("submit",async e=>{e.preventDefault();if(currentProfile.role!=="admin")return;try{await addDoc(collection(db,"schedules"),{title:$("schedule-title").value.trim(),date:$("schedule-date").value,type:$("schedule-type").value,note:$("schedule-note").value.trim(),createdBy:currentProfile.uid,createdAt:serverTimestamp()});$("schedule-form").reset();toast("予定を追加しました");loadSchedule();}catch(err){console.error(err);toast(errorText(err));}});
