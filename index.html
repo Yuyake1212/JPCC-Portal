@@ -175,6 +175,23 @@
       </form>
     </section>
   </main>
+  <section id="attendance-quick-view" class="attendance-quick-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="attendance-quick-title">
+    <form id="attendance-quick-form" class="attendance-quick-card">
+      <div class="attendance-quick-top"><span class="eyebrow">TODAY'S ATTENDANCE</span><span class="attendance-quick-date" id="attendance-quick-date"></span></div>
+      <div class="attendance-quick-icon" aria-hidden="true">✓</div>
+      <h2 id="attendance-quick-title">今日は参加しますか？</h2>
+      <p class="attendance-quick-description">参加する場合は、時間を選んで出席を登録できます。</p>
+      <label class="attendance-quick-label">参加時間のパターン<select id="attendance-quick-preset"><option value="">直接入力する</option></select></label>
+      <div class="attendance-quick-times">
+        <label>開始時刻<input id="attendance-quick-start" type="time" value="09:00" required></label>
+        <span aria-hidden="true">〜</span>
+        <label>終了時刻<input id="attendance-quick-end" type="time" value="12:00" required></label>
+      </div>
+      <button class="btn btn-primary attendance-quick-submit" type="submit">参加する・出席を確定</button>
+      <button class="attendance-quick-later" id="attendance-quick-later" type="button">あとで登録する</button>
+      <p class="attendance-quick-note">登録した内容は、出欠画面からいつでも確認・変更できます。</p>
+    </form>
+  </section>
   <div id="toast" class="toast hidden" role="status"></div>
   <script type="module" src="./app.js"></script>
 </body>
