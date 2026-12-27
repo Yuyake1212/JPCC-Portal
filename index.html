@@ -56,7 +56,7 @@
     <section id="portal-view" class="hidden">
       <div class="welcome-row"><div><span class="eyebrow">YOUR CLUB WORKSPACE</span><h1>おかえりなさい、<span id="welcome-name">部員</span>さん。</h1><p>今日の活動と、部活の最新情報を確認しましょう。</p></div><div class="date-chip" id="today-label"></div></div>
       <nav class="tabs" aria-label="メインメニュー">
-        <button class="tab active" data-panel="home">概要</button><button class="tab" data-panel="attendance">出欠</button><button class="tab" data-panel="results">大会実績</button><button class="tab" data-panel="schedule">予定</button><button class="tab admin-only hidden" data-panel="admin">管理</button>
+        <button class="tab active" data-panel="home">概要</button><button class="tab" data-panel="attendance">出欠</button><button class="tab" data-panel="results">大会実績</button><button class="tab" data-panel="schedule">予定</button><button class="tab" data-panel="profile">プロフィール</button><button class="tab" data-panel="settings">設定</button><button class="tab admin-only hidden" data-panel="admin">管理</button>
       </nav>
       <section id="panel-home" class="panel">
         <div class="section-head"><div><span class="eyebrow">OVERVIEW</span><h2>部活ダッシュボード</h2></div><span class="live-label"><i></i> CONNECTED</span></div>
@@ -77,6 +77,33 @@
         <div class="section-head"><div><span class="eyebrow">SCHEDULE</span><h2>スケジュール</h2><p>練習・大会・イベントの日程を確認します。</p></div></div>
         <form id="schedule-form" class="inline-form admin-form"><label>予定名<input id="schedule-title" required maxlength="80" placeholder="例：校内発表会"></label><label>日付<input id="schedule-date" type="date" required></label><label>種類<select id="schedule-type"><option>練習</option><option>大会</option><option>イベント</option><option>その他</option></select></label><label class="grow">詳細<input id="schedule-note" maxlength="160" placeholder="場所・集合時間など"></label><button class="btn btn-primary" type="submit">予定を追加</button></form>
         <div class="surface"><div class="surface-head"><h3>予定一覧</h3></div><div id="schedule-list" class="list-area"></div></div>
+      </section>
+      <section id="panel-profile" class="panel hidden">
+        <div class="section-head"><div><span class="eyebrow">MY ACCOUNT</span><h2>プロフィール</h2><p>あなたのアカウント情報と、部活動プロフィールを確認できます。</p></div><button id="my-profile-edit" class="btn btn-primary" type="button">プロフィールを編集</button></div>
+        <div class="profile-overview">
+          <div class="profile-monogram" id="profile-monogram">M</div>
+          <div class="profile-identity"><span class="eyebrow">PERSONAL RECORD</span><h3 id="profile-realname">—</h3><p id="profile-username">—</p></div>
+          <span class="profile-status" id="profile-role">MEMBER</span>
+        </div>
+        <div class="profile-data-grid">
+          <article class="profile-data"><span>学年</span><strong id="profile-grade">—</strong></article>
+          <article class="profile-data"><span>部活内の役職</span><strong id="profile-position">—</strong></article>
+          <article class="profile-data"><span>メイン活動班</span><strong id="profile-team">—</strong></article>
+          <article class="profile-data"><span>掛け持ち・その他</span><strong id="profile-other">—</strong></article>
+        </div>
+        <p class="privacy-note">本名・プロフィールは本人と管理者だけが確認できます。プロフィール編集で変更できるのは学年・部活内の役職・活動班です。本名やシステム権限は変更できません。</p>
+      </section>
+      <section id="panel-settings" class="panel hidden">
+        <div class="section-head"><div><span class="eyebrow">PREFERENCES</span><h2>設定</h2><p>ポータルの表示方法を調整できます。</p></div></div>
+        <div class="settings-layout">
+          <article class="surface settings-section"><div class="settings-title"><div><h3>表示テーマ</h3><p>画面全体の配色を変更します。</p></div><span class="settings-symbol">Aa</span></div>
+            <label class="settings-control">カラーテーマ<select id="theme-setting"><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
+          </article>
+          <article class="surface settings-section"><div class="settings-title"><div><h3>表示の見やすさ</h3><p>情報の間隔を調整します。</p></div><span class="settings-symbol">↕</span></div>
+            <label class="setting-check"><input id="compact-setting" type="checkbox"><span><strong>コンパクト表示</strong><small>一覧やカードの余白を少し小さくします。</small></span></label>
+          </article>
+          <article class="surface settings-section settings-info"><span class="eyebrow">DEVICE PREFERENCE</span><h3>設定の保存について</h3><p>テーマと表示間隔は、この端末のブラウザに保存されます。別の端末には自動同期されません。パスワードや個人情報はここには保存しません。</p></article>
+        </div>
       </section>
       <section id="panel-admin" class="panel hidden">
         <div class="section-head"><div><span class="eyebrow">ADMINISTRATION</span><h2>管理者コンソール</h2><p>仮登録の承認、部員情報、権限を管理します。</p></div></div>
