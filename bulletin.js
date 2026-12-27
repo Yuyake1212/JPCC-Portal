@@ -92,7 +92,7 @@ function renderPosts(){
     const postId=form.dataset.commentForm;
     const comment={body,authorUid:profileRef.uid,authorName:profileRef.realName,createdAt:Timestamp.now()};
     try{
-      await updateDoc(doc(dbRef,"posts",postId),{comments:arrayUnion(comment)});
+      await updateDoc(doc(dbRef,"posts",postId),{comments:arrayUnion(comment),lastCommentAt:serverTimestamp()});
       const item=state.posts.find(p=>p.id===postId);if(item)item.comments=[...(item.comments||[]),comment];
       input.value="";renderPosts();renderChannelList();showToast("コメントしました。");
     }catch(err){console.error(err);showToast("コメントできませんでした。");}
@@ -127,19 +127,18 @@ async function refreshUnreadFromServer(){
   const oldest=Math.min(...channels.map(c=>(c.lastViewedAt||Timestamp.fromMillis(0)).toMillis()));
   if(!Number.isFinite(oldest))return;
   // 常時監視はせず、各セッションの初回表示時に未読候補だけを一度取得する。
-  const snap=await getDocs(query(postsRef(),where("createdAt",">",Timestamp.fromMillis(oldest))));
+  const [newPosts,commentUpdates]=await Promise.all([
+    getDocs(query(postsRef(),where("createdAt",">",Timestamp.fromMillis(oldest)))),
+    getDocs(query(postsRef(),where("lastCommentAt",">",Timestamp.fromMillis(oldest))))
+  ]);
+  const changed=new Map();
+  [...newPosts.docs,...commentUpdates.docs].forEach(d=>changed.set(d.id,d));
   for(const channel of channels){
     const cursor=channel.lastViewedAt.toMillis();
-    const unread=snap.docs.filter(d=>{
-      const p={id:d.id,...d.data()};
-      return p.channelId===channel.id&&(
-        (p.authorUid!==profileRef.uid&&p.createdAt?.toMillis?.()>cursor)||
-        (p.comments||[]).some(c=>c.authorUid!==profileRef.uid&&c.createdAt?.toMillis?.()>cursor)
-      );
-    });
     const state=getChannelState(channel.id);
-    state.unreadCount=unread.reduce((sum,d)=>{
+    state.unreadCount=[...changed.values()].reduce((sum,d)=>{
       const p=d.data();
+      if(p.channelId!==channel.id)return sum;
       return sum+(p.authorUid!==profileRef.uid&&p.createdAt?.toMillis?.()>cursor?1:0)+
         (p.comments||[]).filter(c=>c.authorUid!==profileRef.uid&&c.createdAt?.toMillis?.()>cursor).length;
     },0);
