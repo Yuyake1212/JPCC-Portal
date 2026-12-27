@@ -85,6 +85,17 @@
       </section>
       <footer class="portal-footer"><span>JPCC-PORTAL / PC CLUB MANAGEMENT</span><button id="logout-btn" class="text-button">ログアウト ↗</button></footer>
     </section>
+    <section id="profile-edit-view" class="profile-edit-backdrop hidden" aria-label="プロフィールタグ編集">
+      <form id="profile-edit-form" class="profile-edit-card">
+        <div class="surface-head"><div><span class="eyebrow">MEMBER PROFILE</span><h2>プロフィールタグを編集</h2></div><button id="profile-edit-close" class="muted-button" type="button">閉じる</button></div>
+        <p class="fineprint">ここで変更するのは部活内プロフィールです。システム管理者権限には影響しません。</p>
+        <label>現在の学年<select id="edit-grade" required><option>1年生</option><option>2年生</option><option>3年生</option><option>未設定</option></select></label>
+        <label>部活内の役職<select id="edit-position" required><option>部長</option><option>副部長</option><option>部員</option></select></label>
+        <label>メイン活動班<select id="edit-main-team" required><option>プログラミング</option><option>イラスト</option><option>動画編集</option><option>音楽</option><option>RPG</option><option>未設定</option></select></label>
+        <label>掛け持ち・その他の活動<input id="edit-other-teams" maxlength="120" placeholder="任意"></label>
+        <button class="btn btn-primary" type="submit">プロフィールを保存</button>
+      </form>
+    </section>
   </main>
   <div id="toast" class="toast hidden" role="status"></div>
   <script type="module" src="./app.js"></script>
