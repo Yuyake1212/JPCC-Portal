@@ -280,7 +280,7 @@ service cloud.firestore {
     match /posts/{postId} {
       allow read: if isApproved();
       allow create: if isApproved() &&
-        request.resource.data.keys().hasOnly(['channelId', 'body', 'authorUid', 'authorName', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['channelId', 'body', 'authorUid', 'authorName', 'createdAt', 'comments']) &&
         request.resource.data.channelId is string &&
         exists(/databases/$(database)/documents/channels/$(request.resource.data.channelId)) &&
         request.resource.data.body is string &&
@@ -289,8 +289,13 @@ service cloud.firestore {
         request.resource.data.authorUid == request.auth.uid &&
         request.resource.data.authorName ==
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.realName &&
-        request.resource.data.createdAt == request.time;
-      allow update: if false;
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.comments is list &&
+        request.resource.data.comments.size() == 0;
+      allow update: if isApproved() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments']) &&
+        request.resource.data.comments is list &&
+        request.resource.data.comments.size() <= 50;
       allow delete: if isAdmin() ||
         (isApproved() && resource.data.authorUid == request.auth.uid);
     }
