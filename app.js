@@ -4,12 +4,12 @@ import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, addDoc, getDo
 
 // Firebase Console > Project settings > Your apps から取得した値を設定してください。
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyBXLBMwDSyPg2sajrmJdjEde3aRZrIHj4U",
+  authDomain: "jpcc-portal.firebaseapp.com",
+  projectId: "jpcc-portal",
+  storageBucket: "jpcc-portal.firebasestorage.app",
+  messagingSenderId: "361201187575",
+  appId: "1:361201187575:web:db6a24c923bf52569e31f2"
 };
 
 const $ = (id) => document.getElementById(id);
