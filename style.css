@@ -72,3 +72,39 @@ body.compact-view .surface,body.compact-view .stat-card{padding:14px}
 body.compact-view .list-row{padding:9px 11px}
 @media(max-width:800px){.settings-layout{grid-template-columns:1fr}.settings-info{grid-column:auto}.profile-data-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.shell{width:calc(100% - 28px)}.profile-overview{padding:18px;gap:12px}.profile-monogram{width:48px;height:48px}.profile-identity h3{font-size:18px}.profile-status{font-size:8px}.profile-data-grid{grid-template-columns:1fr 1fr}.profile-data{padding:13px}.tabs{margin:0 -4px}.tab{padding:10px 12px}}
+
+/* Attendance self-service */
+.attendance-toolbar{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.attendance-toolbar>label{display:grid;gap:7px;font-size:12px;color:#34435a;font-weight:600}
+.attendance-toolbar input{height:42px;min-width:190px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text)}
+.attendance-grade-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.attendance-grade-tab{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:8px;padding:10px 14px;font-size:12px;font-weight:700}
+.attendance-grade-tab.active{background:#172235;color:#fff;border-color:#172235}
+.attendance-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.attendance-count{background:#fff;border:1px solid var(--line);border-radius:11px;padding:13px 16px;display:flex;align-items:center;gap:10px}
+.attendance-count strong{font-size:24px;color:#172235}.attendance-count span{font-size:11px;color:#68768a}
+.attendance-list{display:grid;gap:8px}
+.attendance-member{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px;border:1px solid #e8ecf1;background:#f8f9fb;border-radius:10px}
+.attendance-own{border-color:#2457d6;background:#f1f5ff}
+.attendance-member-info{min-width:110px;flex:1}
+.attendance-member-name{font-size:13px;font-weight:800;color:#1d2a3e}
+.attendance-you{display:inline-block;margin-left:5px;padding:2px 6px;border-radius:10px;background:#e2eaff;color:#2457d6;font-size:9px}
+.attendance-member-grade{margin-top:5px;font-size:10px;color:#6d7a8d}
+.attendance-member-controls{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.attendance-control-label,.attendance-times label{display:grid;gap:5px;font-size:10px;color:#66748a}
+.attendance-control-label select,.attendance-times input{height:36px;border:1px solid #cbd4e0;border-radius:7px;background:#fff;color:#172235;padding:0 8px;font:inherit}
+.attendance-times{display:flex;gap:7px}.attendance-times input{width:116px}
+.attendance-save{height:36px;padding:0 12px;font-size:10px}
+.attendance-readonly{display:flex;align-items:center;gap:10px;font-size:11px;color:#66748a}
+.attendance-status{display:inline-block;padding:5px 9px;border-radius:20px;font-size:10px;font-weight:700}
+.attendance-present{background:#e5f6ec;color:#167443}.attendance-absent{background:#fff0f0;color:#b83242}.attendance-pending{background:#fff5df;color:#946200}
+.attendance-hint{font-size:10px;color:#778397}.attendance-error{padding:18px;background:#fff0f0;color:#a52d3b;border-radius:9px;font-size:12px;line-height:1.8}
+body[data-theme="dark"] .attendance-toolbar>label{color:#d3dceb}
+body[data-theme="dark"] .attendance-toolbar input,body[data-theme="dark"] .attendance-grade-tab,body[data-theme="dark"] .attendance-count{background:#1c2738;color:#edf2fa;border-color:#344257}
+body[data-theme="dark"] .attendance-grade-tab.active{background:#edf2fa;color:#172235}
+body[data-theme="dark"] .attendance-count strong,body[data-theme="dark"] .attendance-member-name{color:#edf2fa}
+body[data-theme="dark"] .attendance-member{background:#172235;border-color:#344257}
+body[data-theme="dark"] .attendance-own{background:#202d40;border-color:#83aaff}
+body[data-theme="dark"] .attendance-control-label,body[data-theme="dark"] .attendance-times label{color:#c5d0df}
+body[data-theme="dark"] .attendance-control-label select,body[data-theme="dark"] .attendance-times input{background:#111c2b;color:#edf2fa;border-color:#45546a}
+@media(max-width:680px){.attendance-member{align-items:flex-start;flex-direction:column}.attendance-member-controls{width:100%;align-items:end}.attendance-times input{width:105px}.attendance-summary{gap:6px}.attendance-count{padding:11px;gap:6px}.attendance-count strong{font-size:21px}}
