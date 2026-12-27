@@ -364,3 +364,7 @@ body[data-theme="dark"] .pending-notice{color:#edf2fa}
 
 /* Leader activity form */
 .leader-role-tag{background:#eaf1ff;color:#2457d6;border-color:#cbdcff}.activity-form-surface{padding:clamp(14px,2.5vw,24px)}.activity-form-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}.activity-form-heading h3{margin:5px 0;font-size:17px}.activity-form-heading p{margin:0;color:var(--muted);font-size:11px}.activity-form-frame{display:block;width:100%;height:min(78vh,1050px);min-height:650px;border:1px solid var(--line);border-radius:12px;background:#fff}.activity-form-surface>.fineprint{margin:10px 0 0}@media(max-width:600px){.activity-form-heading{align-items:flex-start;flex-direction:column}.activity-form-frame{height:78vh;min-height:560px}}
+
+
+/* Leader permission checkbox */
+.leader-checkbox-label{display:flex;align-items:center;gap:11px;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}.leader-checkbox-label input{width:19px;height:19px;accent-color:var(--accent);flex:0 0 auto}.leader-checkbox-label span{display:flex;flex-direction:column;gap:3px}.leader-checkbox-label small{color:var(--muted);font-size:11px;font-weight:400}
