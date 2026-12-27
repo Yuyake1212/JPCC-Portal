@@ -136,3 +136,7 @@ body[data-theme="dark"] .attendance-control-label select,body[data-theme="dark"]
 @media(max-width:480px){.channel-list{grid-template-columns:1fr}.bulletin-post header{align-items:flex-start;flex-direction:column}}
 body[data-theme="dark"] .channel-item{background:#172235;color:#edf2fa;border-color:#344257}
 body[data-theme="dark"] .channel-item.active{background:#202d40;border-color:#83aaff}
+
+.channel-manage{border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--muted);font-size:10px;padding:5px 8px;cursor:pointer}
+.channel-remove{color:#b83242}
+body[data-theme="dark"] .channel-manage{background:#172235;border-color:#344257;color:#d3dceb}
