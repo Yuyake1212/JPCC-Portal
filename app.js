@@ -195,7 +195,7 @@ function renderAttendancePresetList(){
     const name=prompt("パターン名",p.name);if(name===null)return;
     const startTime=prompt("開始時刻（HH:MM）",p.startTime);if(startTime===null)return;
     const endTime=prompt("終了時刻（HH:MM）",p.endTime);if(endTime===null)return;
-    if(!name.trim()||name.trim().length>20||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(startTime)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(endTime)||startTime>=endTime)return toast("パターン名と時間を確認してください。");
+    if(!name.trim()||name.trim().length>20||!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(endTime)||startTime>=endTime)return toast("パターン名と時間を確認してください。");
     try{await updateDoc(doc(db,"users",currentProfile.uid,"attendancePresets",p.id),{name:name.trim(),startTime,endTime,updatedAt:serverTimestamp()});await loadAttendancePresets();toast("時間パターンを更新しました。");}
     catch(error){console.error(error);toast(errorText(error));}
   }));
