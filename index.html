@@ -32,6 +32,13 @@
           <label>希望ユーザー名<input id="signup-username" autocomplete="username" required minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]+" placeholder="半角英数字・_"></label>
           <label>パスワード<input id="signup-password" type="password" autocomplete="new-password" required minlength="8" placeholder="8文字以上"></label>
           <label>パスワード（確認）<input id="signup-confirm" type="password" autocomplete="new-password" required minlength="8" placeholder="もう一度入力"></label>
+          <div class="signup-profile">
+            <div class="profile-field-title">PROFILE / メンバー情報</div>
+            <label>現在の学年<select id="signup-grade" required><option value="">学年を選択</option><option>1年生</option><option>2年生</option><option>3年生</option></select></label>
+            <label>部活内の役職（申請）<select id="signup-position" required><option value="">役職を選択</option><option>部長</option><option>副部長</option><option>部員</option></select></label>
+            <label>メイン活動班<select id="signup-main-team" required><option value="">活動班を選択</option><option>プログラミング</option><option>イラスト</option><option>動画編集</option><option>音楽</option><option>RPG</option></select></label>
+            <label>掛け持ち・その他の活動<input id="signup-other-teams" maxlength="120" placeholder="例：イラストも少し担当（任意）"></label>
+          </div>
           <button class="btn btn-primary" type="submit">仮登録を申請 <span>→</span></button>
           <p class="fineprint">申請後、管理者が本人確認と本名の登録を行うと利用できるようになります。</p>
         </form>
