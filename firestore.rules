@@ -293,11 +293,12 @@ service cloud.firestore {
         request.resource.data.comments is list &&
         request.resource.data.comments.size() == 0;
       allow update: if isApproved() &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments']) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments', 'lastCommentAt']) &&
         request.resource.data.comments is list &&
         request.resource.data.comments.size() == resource.data.comments.size() + 1 &&
         request.resource.data.comments.hasAll(resource.data.comments) &&
-        request.resource.data.comments.size() <= 50;
+        request.resource.data.comments.size() <= 50 &&
+        request.resource.data.lastCommentAt == request.time;
       allow delete: if isAdmin() ||
         (isApproved() && resource.data.authorUid == request.auth.uid);
     }
