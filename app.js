@@ -32,6 +32,7 @@ const show = (id) => $(id).classList.remove("hidden");
 const hide = (id) => $(id).classList.add("hidden");
 function toast(message) { $("toast").textContent = message; show("toast"); setTimeout(() => hide("toast"), 3000); }
 function authMessage(message, success=false) { $("auth-message").textContent = message; $("auth-message").classList.toggle("success",success); show("auth-message"); }
+function scheduleTypeLabel(value){return value==="練習"?"参加":(value||"予定");}
 function dateText(value) { if (!value) return "日付未設定"; const d = new Date(value + (value.length===10 ? "T00:00:00" : "")); return new Intl.DateTimeFormat("ja-JP",{year:"numeric",month:"short",day:"numeric"}).format(d); }
 function safe(text) { return String(text ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function setPanel(name) { document.querySelectorAll(".tabs .tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===name)); document.querySelectorAll(".panel").forEach(p=>p.classList.add("hidden")); show("panel-"+name); if(["attendance","results","schedule"].includes(name))markPanelRead(name); if(name==="admin") loadAdmin(); if(name==="home") loadDashboard(); if(name==="attendance") loadAttendance(); if(name==="results") loadResults(); if(name==="schedule") loadSchedule(); if(name==="bulletin") renderBulletin(); if(name==="profile") renderMyProfile(); if(name==="settings") loadSettings(); if(name==="profile"||name==="settings")closeUserMenu(); }
@@ -83,7 +84,7 @@ async function loadDashboard(){
     const resultCount=await getDocs(collection(db,"results"));
     $("stat-results").textContent=resultCount.size;
     const ev=events.docs.map(d=>({id:d.id,...d.data()}));
-    renderRows("home-events",ev,"予定はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.title)}</strong><small>${safe(r.type||"予定")} · ${dateText(r.date)}</small></div></div>`);
+    renderRows("home-events",ev,"予定はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.title)}</strong><small>${safe(scheduleTypeLabel(r.type))} · ${dateText(r.date)}</small></div></div>`);
     renderRows("home-results",results,"大会実績はまだありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.eventName)}</strong><small>${safe(r.memberName||"")} · ${dateText(r.date)}</small></div><span class="tag">${safe(r.rank)}</span></div>`);
   }catch(e){
     console.error(e);
