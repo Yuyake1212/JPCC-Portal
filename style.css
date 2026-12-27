@@ -140,3 +140,12 @@ body[data-theme="dark"] .channel-item.active{background:#202d40;border-color:#83
 .channel-manage{border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--muted);font-size:10px;padding:5px 8px;cursor:pointer}
 .channel-remove{color:#b83242}
 body[data-theme="dark"] .channel-manage{background:#172235;border-color:#344257;color:#d3dceb}
+
+.bulletin-comments{display:grid;gap:6px;margin-top:12px}
+.bulletin-comment{display:flex;gap:9px;align-items:flex-start;padding:8px 10px;background:#edf1f7;border-radius:8px;font-size:11px}
+.bulletin-comment strong{white-space:nowrap;color:#2457d6}
+.bulletin-comment span{overflow-wrap:anywhere}
+.bulletin-reply{display:flex;gap:7px;margin-top:8px}
+.bulletin-reply input{min-width:0;flex:1;height:34px;border:1px solid var(--line);border-radius:7px;padding:0 10px;background:var(--panel);color:var(--text);font:inherit;font-size:11px}
+.bulletin-reply button{border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--accent);font-size:10px;padding:0 11px}
+body[data-theme="dark"] .bulletin-comment{background:#202d40}
