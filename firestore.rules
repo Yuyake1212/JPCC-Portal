@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function isApproved() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'approved';
+    }
+
+    match /usernames/{username} {
+      allow get: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasOnly(['uid', 'createdAt']) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.auth.token.email == username + '@YOUR_PROJECT_ID.firebaseapp.com' &&
+        !exists(/databases/$(database)/documents/usernames/$(username));
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid &&
+        request.resource.data.keys().hasOnly(['username','realName','role','status','createdAt']) &&
+        request.resource.data.username is string &&
+        request.resource.data.realName == '' &&
+        request.resource.data.role == 'member' &&
+        request.resource.data.status == 'pending' &&
+        request.auth.token.email == request.resource.data.username + '@YOUR_PROJECT_ID.firebaseapp.com';
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /admins/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      // 管理者の初期登録はFirebase Consoleで行う。管理者追加はusers/{uid}.roleで管理。
+      allow write: if false;
+    }
+
+    match /attendance/{id} {
+      allow create: if isApproved() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly(['uid','memberName','date','status','note','createdAt']);
+      allow read: if isAdmin() || (isApproved() && resource.data.uid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    match /results/{id} {
+      allow create: if isApproved() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly(['eventName','date','rank','memberName','uid','createdAt']);
+      allow read: if isApproved();
+      allow update, delete: if isAdmin();
+    }
+
+    match /schedules/{id} {
+      allow read: if isApproved();
+      allow create: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['title','date','type','note','createdBy','createdAt']);
+      allow update, delete: if isAdmin();
+    }
+  }
+}
