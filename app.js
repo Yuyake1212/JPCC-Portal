@@ -29,7 +29,7 @@ function toast(message) { $("toast").textContent = message; show("toast"); setTi
 function authMessage(message, success=false) { $("auth-message").textContent = message; $("auth-message").classList.toggle("success",success); show("auth-message"); }
 function dateText(value) { if (!value) return "日付未設定"; const d = new Date(value + (value.length===10 ? "T00:00:00" : "")); return new Intl.DateTimeFormat("ja-JP",{year:"numeric",month:"short",day:"numeric"}).format(d); }
 function safe(text) { return String(text ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function setPanel(name) { document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===name)); document.querySelectorAll(".panel").forEach(p=>p.classList.add("hidden")); show("panel-"+name); if(name==="admin") loadAdmin(); if(name==="home") loadDashboard(); if(name==="attendance") loadAttendance(); if(name==="results") loadResults(); if(name==="schedule") loadSchedule(); }
+function setPanel(name) { document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===name)); document.querySelectorAll(".panel").forEach(p=>p.classList.add("hidden")); show("panel-"+name); if(name==="admin") loadAdmin(); if(name==="home") loadDashboard(); if(name==="attendance") loadAttendance(); if(name==="results") loadResults(); if(name==="schedule") loadSchedule(); if(name==="profile") renderMyProfile(); if(name==="settings") loadSettings(); }
 
 $("switch-auth").addEventListener("click",()=>{const signup=$("signup-form").classList.contains("hidden"); $("login-form").classList.toggle("hidden",signup); $("signup-form").classList.toggle("hidden",!signup); $("auth-title").textContent=signup?"仮登録":"ログイン"; $("auth-desc").textContent=signup?"ユーザー名とパスワードを設定してください。":"登録済みのユーザー名でログインしてください。"; $("switch-text").textContent=signup?"すでにアカウントをお持ちですか？":"アカウントを持っていませんか？"; $("switch-auth").textContent=signup?"ログインはこちら":"仮登録はこちら"; hide("auth-message");});
 $("signup-form").addEventListener("submit",async e=>{e.preventDefault();const username=cleanUsername($("signup-username").value);const password=$("signup-password").value;if(password!==$("signup-confirm").value)return authMessage("パスワードが一致しません。");if(!/^[a-z0-9_]{3,24}$/.test(username))return authMessage("ユーザー名は半角英数字と_で3〜24文字にしてください。");try{provisioning=true;const cred=await createUserWithEmailAndPassword(auth,usernameEmail(username),password);await setDoc(doc(db,"usernames",username),{uid:cred.user.uid,createdAt:serverTimestamp()});await setDoc(doc(db,"users",cred.user.uid),{username,realName:"",role:"member",status:"pending",grade:$("signup-grade").value,clubPosition:$("signup-position").value,mainTeam:$("signup-main-team").value,otherTeams:$("signup-other-teams").value.trim(),createdAt:serverTimestamp()});$("signup-form").reset();provisioning=false;await loadSession(cred.user);}catch(err){provisioning=false;console.error(err);authMessage(errorText(err));}});
@@ -56,8 +56,42 @@ async function loadAdmin(){if(currentProfile.role!=="admin")return;try{const [pe
 async function approveMember(uid){const m=allMembers.find(x=>x.uid===uid);const name=prompt("このユーザーの本名を入力してください。");if(!name?.trim())return;try{await updateDoc(doc(db,"users",uid),{realName:name.trim(),status:"approved"});toast(m.username+" を承認しました");loadAdmin();}catch(e){console.error(e);toast(errorText(e));}}
 async function changeRole(uid,role){if(!confirm(role==="admin"?"この部員に管理者権限を付与しますか？":"この管理者を部員権限に戻しますか？"))return;try{await updateDoc(doc(db,"users",uid),{role});toast("権限を更新しました");loadAdmin();}catch(e){console.error(e);toast(errorText(e));}}
 
-function openProfileEditor(uid){const m=allMembers.find(x=>x.uid===uid);if(!m)return;editingProfileUid=uid;$("edit-grade").value=m.grade||"未設定";$("edit-position").value=m.clubPosition||"部員";$("edit-main-team").value=m.mainTeam||"未設定";$("edit-other-teams").value=m.otherTeams||"";show("profile-edit-view");}
+function openProfileEditor(uid){const m=allMembers.find(x=>x.uid===uid)||(currentProfile?.uid===uid?currentProfile:null);if(!m)return;editingProfileUid=uid;$("edit-grade").value=m.grade||"未設定";$("edit-position").value=m.clubPosition||"部員";$("edit-main-team").value=m.mainTeam||"未設定";$("edit-other-teams").value=m.otherTeams||"";show("profile-edit-view");}
 $("profile-edit-close").addEventListener("click",()=>{hide("profile-edit-view");editingProfileUid=null;});
 $("profile-edit-view").addEventListener("click",e=>{if(e.target.id==="profile-edit-view"){hide("profile-edit-view");editingProfileUid=null;}});
-$("profile-edit-form").addEventListener("submit",async e=>{e.preventDefault();if(currentProfile?.role!=="admin"||!editingProfileUid)return;const values={grade:$("edit-grade").value,clubPosition:$("edit-position").value,mainTeam:$("edit-main-team").value,otherTeams:$("edit-other-teams").value.trim()};try{await updateDoc(doc(db,"users",editingProfileUid),values);const m=allMembers.find(x=>x.uid===editingProfileUid);if(m)Object.assign(m,values);if(editingProfileUid===currentProfile.uid)Object.assign(currentProfile,values);hide("profile-edit-view");editingProfileUid=null;toast("プロフィールタグを更新しました");loadAdmin();}catch(e){console.error(e);toast(errorText(e));}});
+$("profile-edit-form").addEventListener("submit",async e=>{e.preventDefault();if(!editingProfileUid||!(currentProfile?.role==="admin"||currentProfile?.uid===editingProfileUid))return;const values={grade:$("edit-grade").value,clubPosition:$("edit-position").value,mainTeam:$("edit-main-team").value,otherTeams:$("edit-other-teams").value.trim()};try{await updateDoc(doc(db,"users",editingProfileUid),values);const m=allMembers.find(x=>x.uid===editingProfileUid);if(m)Object.assign(m,values);if(editingProfileUid===currentProfile.uid)Object.assign(currentProfile,values);hide("profile-edit-view");editingProfileUid=null;toast("プロフィールを更新しました");renderMyProfile();if(currentProfile.role==="admin")loadAdmin();}catch(e){console.error(e);toast(errorText(e));}});
 $("member-form").addEventListener("submit",async e=>{e.preventDefault();if(currentProfile.role!=="admin")return;const username=cleanUsername($("member-username").value),uid=$("member-uid").value.trim(),realName=$("member-name").value.trim(),role=$("member-role").value;if(!/^[a-z0-9_]{3,24}$/.test(username))return toast("ユーザー名を確認してください");try{const existing=await getDoc(doc(db,"users",uid));if(existing.exists())throw new Error("このUIDは登録済みです");await setDoc(doc(db,"usernames",username),{uid,createdAt:serverTimestamp()});await setDoc(doc(db,"users",uid),{username,realName,role,status:"approved",grade:"未設定",clubPosition:"部員",mainTeam:"未設定",otherTeams:"",createdAt:serverTimestamp()});$("member-form").reset();toast("部員を登録しました");loadAdmin();}catch(err){console.error(err);toast(err.code==="permission-denied"?"登録権限がありません。Firestoreルールを確認してください。":err.message||"登録に失敗しました");}});
+
+
+// Personal profile and device-local preferences
+function renderMyProfile(){
+  if(!currentProfile)return;
+  $("profile-monogram").textContent=(currentProfile.realName||currentProfile.username||"M").slice(0,1).toUpperCase();
+  $("profile-realname").textContent=currentProfile.realName||"氏名未登録";
+  $("profile-username").textContent="@"+(currentProfile.username||"");
+  $("profile-role").textContent=currentProfile.role==="admin"?"ADMINISTRATOR":"CLUB MEMBER";
+  $("profile-grade").textContent=currentProfile.grade||"未設定";
+  $("profile-position").textContent=currentProfile.clubPosition||"未設定";
+  $("profile-team").textContent=currentProfile.mainTeam||"未設定";
+  $("profile-other").textContent=currentProfile.otherTeams||"なし";
+}
+$("my-profile-edit").addEventListener("click",()=>{if(currentProfile)openProfileEditor(currentProfile.uid);});
+function applySettings(theme,compact){
+  document.body.dataset.theme=theme;
+  document.body.classList.toggle("compact-view",compact);
+  $("theme-setting").value=theme;
+  $("compact-setting").checked=compact;
+}
+function loadSettings(){
+  const theme=localStorage.getItem("jpcc-theme")||"light";
+  const compact=localStorage.getItem("jpcc-compact")==="true";
+  applySettings(theme,compact);
+}
+$("theme-setting").addEventListener("change",e=>{localStorage.setItem("jpcc-theme",e.target.value);applySettings(e.target.value,$("compact-setting").checked);});
+$("compact-setting").addEventListener("change",e=>{localStorage.setItem("jpcc-compact",String(e.target.checked));applySettings($("theme-setting").value,e.target.checked);});
+(function initDeviceSettings(){
+  const theme=localStorage.getItem("jpcc-theme")||"light";
+  const compact=localStorage.getItem("jpcc-compact")==="true";
+  document.body.dataset.theme=theme;
+  document.body.classList.toggle("compact-view",compact);
+})();

@@ -39,7 +39,18 @@ service cloud.firestore {
         request.resource.data.role == 'member' &&
         request.resource.data.status == 'pending' &&
         request.auth.token.email == request.resource.data.username + '@jpcc-portal.firebaseapp.com';
-      allow create, update, delete: if isAdmin();
+      allow update: if signedIn() && request.auth.uid == uid &&
+        request.resource.data.keys().hasOnly(['username','realName','role','status','grade','clubPosition','mainTeam','otherTeams','createdAt']) &&
+        request.resource.data.username == resource.data.username &&
+        request.resource.data.realName == resource.data.realName &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.status == resource.data.status &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['grade','clubPosition','mainTeam','otherTeams']) &&
+        request.resource.data.grade in ['1年生','2年生','3年生','未設定'] &&
+        request.resource.data.clubPosition in ['部長','副部長','部員'] &&
+        request.resource.data.mainTeam in ['プログラミング','イラスト','動画編集','音楽','RPG','未設定'] &&
+        request.resource.data.otherTeams is string && request.resource.data.otherTeams.size() <= 120;
+      allow update, delete: if isAdmin();
     }
 
     match /admins/{uid} {
