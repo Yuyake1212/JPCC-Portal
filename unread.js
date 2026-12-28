@@ -1,6 +1,6 @@
 import { collection, doc, getDoc, setDoc, onSnapshot, Timestamp, query, where } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
-let dbRef=null, profileRef=null, panelListeners={}, panelCursors={};
+let dbRef=null, profileRef=null, panelListeners={}, panelCursors={}, cursorPromises={};
 const panelFields={attendance:"updatedAt",results:"createdAt",schedule:"createdAt"};
 const badgeFor=(panel,count)=>{
   const tab=document.querySelector(`.tab[data-panel="${panel}"]`);
@@ -39,6 +39,7 @@ function startPanelListener(panel,field){
 }
 export async function markPanelRead(panel){
   if(!dbRef||!profileRef||!panelFields[panel])return;
+  if(cursorPromises[panel])await cursorPromises[panel];
   const now=Timestamp.now();
   await setDoc(doc(dbRef,"readStates",profileRef.uid,"items",panel),{lastViewedAt:now});
   panelCursors[panel]=now;
@@ -48,14 +49,14 @@ export async function markPanelRead(panel){
 }
 export function initUnread(db,profile){
   Object.values(panelListeners).forEach(stop=>stop());panelListeners={};
-  dbRef=db;profileRef=profile;panelCursors={};
+  dbRef=db;profileRef=profile;panelCursors={};cursorPromises={};
   for(const [panel,field] of Object.entries(panelFields)){
-    (async()=>{
-      try{
-        panelCursors[panel]=await readCursor(panel);
-        startPanelListener(panel,field);
-      }catch(err){console.warn("Unread init:",panel,err);}
-    })();
+    cursorPromises[panel]=readCursor(panel);
+    cursorPromises[panel].then(cursor=>{
+      if(dbRef!==db||profileRef!==profile)return;
+      panelCursors[panel]=cursor;
+      startPanelListener(panel,field);
+    }).catch(err=>console.warn("Unread init:",panel,err));
   }
   // 同じ画面での再初期化でもイベントハンドラーを重複登録しない。
   if(!initUnread.readHandler){
