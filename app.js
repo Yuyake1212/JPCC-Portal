@@ -459,6 +459,7 @@ $("account-password-form").addEventListener("submit",async event=>{
   const confirmPassword=$("account-confirm-password").value;
   const submit=$("account-password-form").querySelector('button[type="submit"]');
   message.classList.add("hidden");
+  message.classList.remove("success");
   if(newPassword.length<8){message.textContent="新しいパスワードは8文字以上にしてください。";message.classList.remove("hidden");return;}
   if(newPassword!==confirmPassword){message.textContent="新しいパスワードが一致しません。";message.classList.remove("hidden");return;}
   if(newPassword===currentPassword){message.textContent="現在とは異なるパスワードを設定してください。";message.classList.remove("hidden");return;}
