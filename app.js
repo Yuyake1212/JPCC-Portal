@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, getDocs, query, orderBy, where, serverTimestamp, limit } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { initUnread, markPanelRead } from "./unread.js";
 import { initBulletin, renderBulletin, setBulletinAdminMode } from "./bulletin.js";
@@ -36,7 +36,7 @@ function scheduleTypeLabel(value){return value==="練習"?"参加":(value||"予�
 function dateText(value) { if (!value) return "日付未設定"; const d = new Date(value + (value.length===10 ? "T00:00:00" : "")); return new Intl.DateTimeFormat("ja-JP",{year:"numeric",month:"short",day:"numeric"}).format(d); }
 function safe(text) { return String(text ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function isLeaderProfile(profile){return profile?.isLeader===true||(profile&&profile.isLeader===undefined&&!!profile.leaderTeam);}
-function setPanel(name) { if(name==="reports"&&currentProfile?.role!=="admin"&&!isLeaderProfile(currentProfile))return; document.querySelectorAll(".tabs .tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===name)); document.querySelectorAll(".panel").forEach(p=>p.classList.add("hidden")); show("panel-"+name); if(["attendance","results","schedule"].includes(name))markPanelRead(name); if(name==="admin") loadAdmin(); if(name==="home") loadDashboard(); if(name==="attendance") loadAttendance(); if(name==="results") loadResults(); if(name==="schedule") loadSchedule(); if(name==="bulletin") renderBulletin(); if(name==="reports") loadActivityForm(); if(name==="profile") renderMyProfile(); if(name==="settings") loadSettings(); if(name==="profile"||name==="settings")closeUserMenu(); }
+function setPanel(name) { if(name==="reports"&&currentProfile?.role!=="admin"&&!isLeaderProfile(currentProfile))return; document.querySelectorAll(".tabs .tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===name)); document.querySelectorAll(".panel").forEach(p=>p.classList.add("hidden")); show("panel-"+name); if(["attendance","results","schedule"].includes(name))markPanelRead(name); if(name==="admin") loadAdmin(); if(name==="home") loadDashboard(); if(name==="attendance") loadAttendance(); if(name==="results") loadResults(); if(name==="schedule") loadSchedule(); if(name==="bulletin") renderBulletin(); if(name==="reports") loadActivityForm(); if(name==="account"){renderMyProfile();loadSettings();closeUserMenu();} }
 function setAdminMode(enabled){
   adminMode=currentProfile?.role==="admin"&&!!enabled;
   document.body.classList.toggle("admin-mode",adminMode);
@@ -56,7 +56,7 @@ $("login-form").addEventListener("submit",async e=>{e.preventDefault();const use
 $("pending-logout").addEventListener("click",()=>signOut(auth));
 function closeUserMenu(){const menu=$("user-menu"),trigger=$("user-menu-trigger");if(menu)hide("user-menu");if(trigger)trigger.setAttribute("aria-expanded","false");}
 $("user-menu-trigger").addEventListener("click",()=>{const menu=$("user-menu"),trigger=$("user-menu-trigger"),opening=menu.classList.contains("hidden");menu.classList.toggle("hidden",!opening);trigger.setAttribute("aria-expanded",String(opening));});
-document.querySelectorAll("[data-user-action]").forEach(button=>button.addEventListener("click",()=>{const action=button.dataset.userAction;closeUserMenu();if(action==="logout")signOut(auth);else setPanel(action);}));
+document.querySelectorAll("[data-user-action]").forEach(button=>button.addEventListener("click",()=>{const action=button.dataset.userAction;closeUserMenu();if(action==="logout")signOut(auth);else setPanel(action==="profile"||action==="settings"?"account":action);}));
 document.addEventListener("click",event=>{if(!$("top-user").contains(event.target))closeUserMenu();});
 document.addEventListener("keydown",event=>{if(event.key==="Escape")closeUserMenu();});
 $("admin-mode-toggle").addEventListener("click",()=>setAdminMode(!adminMode));
@@ -450,6 +450,45 @@ function loadSettings(){
 }
 $("theme-setting").addEventListener("change",e=>{localStorage.setItem("jpcc-theme",e.target.value);applySettings(e.target.value,$("compact-setting").checked);});
 $("compact-setting").addEventListener("change",e=>{localStorage.setItem("jpcc-compact",String(e.target.checked));applySettings($("theme-setting").value,e.target.checked);});
+
+$("account-password-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const message=$("account-password-message");
+  const currentPassword=$("account-current-password").value;
+  const newPassword=$("account-new-password").value;
+  const confirmPassword=$("account-confirm-password").value;
+  const submit=$("account-password-form").querySelector('button[type="submit"]');
+  message.classList.add("hidden");
+  if(newPassword.length<8){message.textContent="新しいパスワードは8文字以上にしてください。";message.classList.remove("hidden");return;}
+  if(newPassword!==confirmPassword){message.textContent="新しいパスワードが一致しません。";message.classList.remove("hidden");return;}
+  if(newPassword===currentPassword){message.textContent="現在とは異なるパスワードを設定してください。";message.classList.remove("hidden");return;}
+  const user=auth.currentUser;
+  if(!user?.email){message.textContent="ログイン状態を確認できません。再ログインしてください。";message.classList.remove("hidden");return;}
+  submit.disabled=true;
+  submit.textContent="変更しています...";
+  try{
+    const credential=EmailAuthProvider.credential(user.email,currentPassword);
+    await reauthenticateWithCredential(user,credential);
+    await updatePassword(user,newPassword);
+    $("account-password-form").reset();
+    message.textContent="パスワードを変更しました。次回から新しいパスワードでログインしてください。";
+    message.classList.remove("hidden");
+    message.classList.add("success");
+  }catch(error){
+    console.error(error);
+    message.classList.remove("success");
+    if(error.code==="auth/wrong-password"||error.code==="auth/invalid-credential")message.textContent="現在のパスワードが正しくありません。";
+    else if(error.code==="auth/weak-password")message.textContent="新しいパスワードを8文字以上で設定してください。";
+    else if(error.code==="auth/requires-recent-login")message.textContent="安全のため、いったんログアウトして再ログインしてからお試しください。";
+    else if(error.code==="auth/too-many-requests")message.textContent="試行回数が多すぎます。しばらく待ってからお試しください。";
+    else message.textContent="パスワードを変更できませんでした。通信状態を確認して、もう一度お試しください。";
+    message.classList.remove("hidden");
+  }finally{
+    submit.disabled=false;
+    submit.textContent="パスワードを変更";
+  }
+});
+
 (function initDeviceSettings(){
   const theme=localStorage.getItem("jpcc-theme")||"light";
   const compact=localStorage.getItem("jpcc-compact")==="true";
