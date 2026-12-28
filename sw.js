@@ -1,4 +1,4 @@
-const CACHE_NAME = "jpcc-portal-shell-v9";
+const CACHE_NAME = "jpcc-portal-shell-v10";
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(["./", "./index.html", "./style.css", "./app.js", "./manifest.webmanifest", "./assets/jpcc-portal-icon.svg"])));
   self.skipWaiting();

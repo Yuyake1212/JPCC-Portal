@@ -25,6 +25,12 @@ let provisioning = false;
 let editingProfileUid = null;
 let adminMode = false;
 let attendancePresets = [];
+let attendancePresetsLoadedForUid = null;
+let attendancePresetsPromise = null;
+let attendanceMembersCache = null;
+let attendanceMembersPromise = null;
+const attendanceRecordsCache = new Map();
+const attendanceRecordsPromises = new Map();
 
 const usernameEmail = (name) => `${name.toLowerCase()}@${firebaseConfig.projectId}.firebaseapp.com`;
 const cleanUsername = (value) => value.trim().toLowerCase();
@@ -113,6 +119,12 @@ async function syncMemberDirectory(uid,profile){
     grade:profile.grade||"未設定",
     updatedAt:serverTimestamp()
   });
+  if(attendanceMembersCache){
+    const entry={uid,realName:profile.realName||"氏名未登録",grade:profile.grade||"未設定"};
+    const index=attendanceMembersCache.findIndex(member=>member.uid===uid);
+    if(index>=0)attendanceMembersCache[index]=entry;
+    else attendanceMembersCache.push(entry);
+  }
 }
 function attendanceStatusTag(status){
   const cls=status==="出席"?"attendance-present":status==="欠席"?"attendance-absent":"attendance-pending";
@@ -159,15 +171,17 @@ async function saveAttendance(uid){
   const previous=attendanceRecords.get(uid);
   const ref=doc(db,"attendance",previous?.id||`${date}_${uid}`);
   try{
-    const existing=await getDoc(ref);
     const values={
       uid,memberName:member.realName,date,status,
       startTime:status==="出席"?startTime:"",
       endTime:status==="出席"?endTime:"",
       updatedAt:serverTimestamp()
     };
-    if(existing.exists())await updateDoc(ref,values);
+    if(previous)await updateDoc(ref,values);
     else await setDoc(ref,{...values,createdAt:serverTimestamp()});
+    const updatedRecord={id:ref.id,...values};
+    attendanceRecords.set(uid,updatedRecord);
+    attendanceRecordsCache.set(date,attendanceRecords);
     toast("出欠を保存しました。");
     await loadAttendance();
     return true;
@@ -189,19 +203,28 @@ function renderAttendancePresetList(){
     const startTime=prompt("開始時刻（HH:MM）",p.startTime);if(startTime===null)return;
     const endTime=prompt("終了時刻（HH:MM）",p.endTime);if(endTime===null)return;
     if(!name.trim()||name.trim().length>20||!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(endTime)||startTime>=endTime)return toast("パターン名と時間を確認してください。");
-    try{await updateDoc(doc(db,"users",currentProfile.uid,"attendancePresets",p.id),{name:name.trim(),startTime,endTime,updatedAt:serverTimestamp()});await loadAttendancePresets();toast("時間パターンを更新しました。");}
+    try{await updateDoc(doc(db,"users",currentProfile.uid,"attendancePresets",p.id),{name:name.trim(),startTime,endTime,updatedAt:serverTimestamp()});attendancePresetsLoadedForUid=null;await loadAttendancePresets();toast("時間パターンを更新しました。");}
     catch(error){console.error(error);toast(errorText(error));}
   }));
   target.querySelectorAll("[data-preset-delete]").forEach(button=>button.addEventListener("click",async()=>{
     const p=attendancePresets.find(x=>x.id===button.dataset.presetDelete);if(!p||!confirm('「'+p.name+'」を削除しますか？'))return;
-    try{await deleteDoc(doc(db,"users",currentProfile.uid,"attendancePresets",p.id));await loadAttendancePresets();toast("時間パターンを削除しました。");}
+    try{await deleteDoc(doc(db,"users",currentProfile.uid,"attendancePresets",p.id));attendancePresetsLoadedForUid=null;await loadAttendancePresets();toast("時間パターンを削除しました。");}
     catch(error){console.error(error);toast(errorText(error));}
   }));
 }
 async function loadAttendancePresets(){
-  const snap=await getDocs(collection(db,"users",currentProfile.uid,"attendancePresets"));
-  attendancePresets=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ja"));
-  renderAttendancePresetList();
+  const uid=currentProfile.uid;
+  if(attendancePresetsLoadedForUid===uid){renderAttendancePresetList();return;}
+  if(attendancePresetsPromise)return attendancePresetsPromise;
+  attendancePresetsPromise=(async()=>{
+    const snap=await getDocs(collection(db,"users",uid,"attendancePresets"));
+    if(currentProfile?.uid!==uid)return;
+    attendancePresets=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ja"));
+    attendancePresetsLoadedForUid=uid;
+    renderAttendancePresetList();
+  })();
+  try{await attendancePresetsPromise;}
+  finally{attendancePresetsPromise=null;}
 }
 function closeAttendanceQuickPrompt(){hide("attendance-quick-view");}
 function dismissAttendanceQuickPrompt(){
@@ -259,23 +282,34 @@ $("attendance-preset-form").addEventListener("submit",async event=>{
   try{
     await addDoc(collection(db,"users",currentProfile.uid,"attendancePresets"),{name,startTime,endTime,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
     $("attendance-preset-form").reset();$("attendance-preset-start").value="09:00";$("attendance-preset-end").value="12:00";
-    await loadAttendancePresets();toast("時間パターンを登録しました。");
+    attendancePresetsLoadedForUid=null;await loadAttendancePresets();toast("時間パターンを登録しました。");
   }catch(error){console.error(error);toast(errorText(error));}
 });
 async function loadAttendance(){
   const target=$("attendance-list");
-  target.innerHTML='<div class="empty-state">出欠を読み込んでいます...</div>';
+  const date=$("attendance-date").value||localDateValue();
+  const cacheReady=attendanceMembersCache!==null&&attendanceRecordsCache.has(date)&&attendancePresetsLoadedForUid===currentProfile.uid;
+  if(!cacheReady)target.innerHTML='<div class="empty-state">出欠を読み込んでいます...</div>';
   try{
-    const date=$("attendance-date").value||localDateValue();
     if(!$("attendance-date").value)$("attendance-date").value=date;
     if(attendanceGradeFilter===null)attendanceGradeFilter=currentProfile.grade||"all";
-    await loadAttendancePresets();
-    const [membersSnap,recordsSnap]=await Promise.all([
-      getDocs(collection(db,"memberDirectory")),
-      getDocs(query(collection(db,"attendance"),where("date","==",date)))
-    ]);
-    attendanceMembers=membersSnap.docs.map(d=>({uid:d.id,...d.data()}));
-    attendanceRecords=new Map(recordsSnap.docs.map(d=>[d.data().uid,{id:d.id,...d.data()}]));
+    const membersTask=attendanceMembersCache
+      ?Promise.resolve(attendanceMembersCache)
+      :(attendanceMembersPromise||(attendanceMembersPromise=getDocs(collection(db,"memberDirectory")).then(snap=>{
+        attendanceMembersCache=snap.docs.map(d=>({uid:d.id,...d.data()}));
+        return attendanceMembersCache;
+      }).finally(()=>{attendanceMembersPromise=null;})));
+    const recordsTask=attendanceRecordsCache.has(date)
+      ?Promise.resolve(attendanceRecordsCache.get(date))
+      :(attendanceRecordsPromises.get(date)||(attendanceRecordsPromises.set(date,getDocs(query(collection(db,"attendance"),where("date","==",date))).then(snap=>{
+        const records=new Map(snap.docs.map(d=>[d.data().uid,{id:d.id,...d.data()}]));
+        attendanceRecordsCache.set(date,records);
+        attendanceRecordsPromises.delete(date);
+        return records;
+      }).catch(error=>{attendanceRecordsPromises.delete(date);throw error;})),attendanceRecordsPromises.get(date)));
+    await Promise.all([loadAttendancePresets(),membersTask,recordsTask]);
+    attendanceMembers=attendanceMembersCache;
+    attendanceRecords=attendanceRecordsCache.get(date);
     const records=attendanceRecords;
     attendanceMembers.sort((a,b)=>{
       if(a.uid===currentProfile.uid)return -1;
