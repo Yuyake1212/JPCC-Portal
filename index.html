@@ -21,8 +21,7 @@
         <span class="user-menu-chevron" aria-hidden="true">⌄</span>
       </button>
       <div id="user-menu" class="user-menu hidden">
-        <button type="button" data-user-action="profile"><span>◎</span><span><strong>プロフィール</strong><small>アカウント情報を確認</small></span></button>
-        <button type="button" data-user-action="settings"><span>⚙</span><span><strong>設定</strong><small>テーマ・表示を変更</small></span></button>
+        <button type="button" data-user-action="account"><span>◎</span><span><strong>アカウント設定</strong><small>プロフィール・ログイン・表示設定</small></span></button>
         <div class="user-menu-divider"></div>
         <button type="button" class="user-menu-logout" data-user-action="logout"><span>↪</span><span><strong>ログアウト</strong><small>アカウントから退出</small></span></button>
       </div>
@@ -135,31 +134,40 @@
         <div class="section-head"><div><span class="eyebrow">LEADER WORKSPACE</span><h2>活動報告</h2><p>班長専用のGoogleフォームです。入力内容の送信・管理はGoogleフォーム側で行います。</p></div></div>
         <div class="surface activity-form-surface"><div class="activity-form-heading"><div><span class="eyebrow">ACTIVITY REPORT</span><h3>活動報告フォーム</h3><p id="activity-leader-label">読み込み中...</p></div><a id="activity-form-link" class="muted-button" href="https://docs.google.com/forms/d/1_fkB2vGFbLaOuFqBZKS9yTSi2JKAU2_B_p9-Jvxf6LM/viewform" target="_blank" rel="noopener noreferrer">別タブで開く ↗</a></div><iframe id="activity-form-frame" class="activity-form-frame" title="活動報告 Google フォーム" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="https://docs.google.com/forms/d/1_fkB2vGFbLaOuFqBZKS9yTSi2JKAU2_B_p9-Jvxf6LM/viewform?embedded=true"></iframe><p class="fineprint">フォームが表示されない場合は「別タブで開く」を使用してください。</p></div>
       </section>
-      <section id="panel-profile" class="panel hidden">
-        <div class="section-head"><div><span class="eyebrow">MY ACCOUNT</span><h2>プロフィール</h2><p>あなたのアカウント情報と、部活動プロフィールを確認できます。</p></div><button id="my-profile-edit" class="btn btn-primary" type="button">プロフィールを編集</button></div>
-        <div class="profile-overview">
-          <div class="profile-monogram" id="profile-monogram">M</div>
-          <div class="profile-identity"><span class="eyebrow">PERSONAL RECORD</span><h3 id="profile-realname">—</h3><p id="profile-username">—</p></div>
-          <span class="profile-status" id="profile-role">MEMBER</span>
+      <section id="panel-account" class="panel hidden">
+        <div class="section-head"><div><span class="eyebrow">PERSONAL SPACE</span><h2>アカウント設定</h2><p>プロフィール、ログイン情報、画面の設定をここでまとめて管理できます。</p></div></div>
+        <div class="account-profile-block">
+          <div class="profile-overview">
+            <div class="profile-monogram" id="profile-monogram">M</div>
+            <div class="profile-identity"><span class="eyebrow">MY PROFILE</span><h3 id="profile-realname">—</h3><p id="profile-username">—</p></div>
+            <span class="profile-status" id="profile-role">MEMBER</span>
+          </div>
+          <div class="account-profile-heading"><div><h3>部活動プロフィール</h3><p>学年や活動班などの登録情報です。</p></div><button id="my-profile-edit" class="btn btn-primary" type="button">プロフィールを編集</button></div>
+          <div class="profile-data-grid">
+            <article class="profile-data"><span>学年</span><strong id="profile-grade">—</strong></article>
+            <article class="profile-data"><span>部活内の役職</span><strong id="profile-position">—</strong></article>
+            <article class="profile-data"><span>メイン活動班</span><strong id="profile-team">—</strong></article>
+            <article class="profile-data"><span>掛け持ち・その他</span><strong id="profile-other">—</strong></article>
+          </div>
+          <p class="privacy-note">本名とユーザー名はこの画面から変更できません。学年・役職・活動班はプロフィール編集から変更できます。システム権限は管理者のみ変更できます。</p>
         </div>
-        <div class="profile-data-grid">
-          <article class="profile-data"><span>学年</span><strong id="profile-grade">—</strong></article>
-          <article class="profile-data"><span>部活内の役職</span><strong id="profile-position">—</strong></article>
-          <article class="profile-data"><span>メイン活動班</span><strong id="profile-team">—</strong></article>
-          <article class="profile-data"><span>掛け持ち・その他</span><strong id="profile-other">—</strong></article>
-        </div>
-        <p class="privacy-note">本名・プロフィールは本人と管理者が確認できます。大会実績に登録した本名は部員全員に共有されます。プロフィール編集で変更できるのは学年・部活内の役職・活動班です。本名やシステム権限は変更できません。</p>
-      </section>
-      <section id="panel-settings" class="panel hidden">
-        <div class="section-head"><div><span class="eyebrow">PREFERENCES</span><h2>設定</h2><p>ポータルの表示方法を調整できます。</p></div></div>
-        <div class="settings-layout">
-          <article class="surface settings-section"><div class="settings-title"><div><h3>表示テーマ</h3><p>画面全体の配色を変更します。</p></div><span class="settings-symbol">Aa</span></div>
+        <div class="account-settings-grid">
+          <article class="surface settings-section account-setting-card">
+            <div class="settings-title"><div><h3>表示設定</h3><p>この端末での画面の見やすさを調整します。</p></div><span class="settings-symbol">Aa</span></div>
             <label class="settings-control">カラーテーマ<select id="theme-setting"><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
+            <label class="setting-check account-compact-control"><input id="compact-setting" type="checkbox"><span><strong>コンパクト表示</strong><small>一覧やカードの余白を少し小さくします。</small></span></label>
+            <p class="account-setting-note">テーマと表示間隔はこの端末のブラウザに保存されます。別の端末には自動同期されません。</p>
           </article>
-          <article class="surface settings-section"><div class="settings-title"><div><h3>表示の見やすさ</h3><p>情報の間隔を調整します。</p></div><span class="settings-symbol">↕</span></div>
-            <label class="setting-check"><input id="compact-setting" type="checkbox"><span><strong>コンパクト表示</strong><small>一覧やカードの余白を少し小さくします。</small></span></label>
+          <article class="surface settings-section account-setting-card">
+            <div class="settings-title"><div><h3>パスワード変更</h3><p>ログインに使用するパスワードを更新します。</p></div><span class="settings-symbol">•••</span></div>
+            <form id="account-password-form" class="account-password-form">
+              <label>現在のパスワード<input id="account-current-password" type="password" autocomplete="current-password" required></label>
+              <label>新しいパスワード<input id="account-new-password" type="password" autocomplete="new-password" minlength="8" required placeholder="8文字以上"></label>
+              <label>新しいパスワード（確認）<input id="account-confirm-password" type="password" autocomplete="new-password" minlength="8" required placeholder="もう一度入力"></label>
+              <button class="btn btn-primary" type="submit">パスワードを変更</button>
+              <p id="account-password-message" class="account-password-message hidden" role="status"></p>
+            </form>
           </article>
-          <article class="surface settings-section settings-info"><span class="eyebrow">DEVICE PREFERENCE</span><h3>設定の保存について</h3><p>テーマと表示間隔は、この端末のブラウザに保存されます。別の端末には自動同期されません。パスワードや個人情報はここには保存しません。</p></article>
         </div>
       </section>
       <section id="panel-admin" class="panel hidden">
