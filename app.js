@@ -106,24 +106,13 @@ $("attendance-grade-tabs").addEventListener("click",e=>{
   attendanceGradeFilter=button.dataset.attendanceGrade;
   loadAttendance();
 });
-async function syncAttendanceDirectory(){
-  if(currentProfile.role==="admin"){
-    const snap=await getDocs(query(collection(db,"users"),where("status","==","approved")));
-    await Promise.all(snap.docs.map(member=>{
-      const data=member.data();
-      return setDoc(doc(db,"memberDirectory",member.id),{
-        realName:data.realName||"氏名未登録",
-        grade:data.grade||"未設定",
-        updatedAt:serverTimestamp()
-      });
-    }));
-  }else{
-    await setDoc(doc(db,"memberDirectory",currentProfile.uid),{
-      realName:currentProfile.realName||"氏名未登録",
-      grade:currentProfile.grade||"未設定",
-      updatedAt:serverTimestamp()
-    });
-  }
+// 名簿は承認時・プロフィール変更時だけ同期する。出欠画面を開くたびの一括書き込みは行わない。
+async function syncMemberDirectory(uid,profile){
+  await setDoc(doc(db,"memberDirectory",uid),{
+    realName:profile.realName||"氏名未登録",
+    grade:profile.grade||"未設定",
+    updatedAt:serverTimestamp()
+  });
 }
 function attendanceStatusTag(status){
   const cls=status==="出席"?"attendance-present":status==="欠席"?"attendance-absent":"attendance-pending";
@@ -280,7 +269,7 @@ async function loadAttendance(){
     const date=$("attendance-date").value||localDateValue();
     if(!$("attendance-date").value)$("attendance-date").value=date;
     if(attendanceGradeFilter===null)attendanceGradeFilter=currentProfile.grade||"all";
-    await Promise.all([syncAttendanceDirectory(),loadAttendancePresets()]);
+    await loadAttendancePresets();
     const [membersSnap,recordsSnap]=await Promise.all([
       getDocs(collection(db,"memberDirectory")),
       getDocs(query(collection(db,"attendance"),where("date","==",date)))
@@ -416,13 +405,13 @@ async function loadSchedule(){
 
 async function refreshPendingIndicators(){if(currentProfile?.role!=="admin")return;try{const snap=await getDocs(query(collection(db,"users"),where("status","==","pending")));const count=snap.size;const badge=$("admin-pending-badge");if(badge){badge.textContent=count;badge.classList.toggle("hidden",count===0);}const dashboardAlert=$("pending-dashboard-alert");if(dashboardAlert){dashboardAlert.classList.toggle("hidden",count===0);$("pending-dashboard-count").textContent=count;}const adminAlert=$("pending-admin-alert");if(adminAlert){adminAlert.classList.toggle("hidden",count===0);$("pending-admin-alert-count").textContent=count;}}catch(error){console.error("仮登録件数の取得に失敗しました",error);}}
 async function loadAdmin(){if(currentProfile.role!=="admin")return;try{const [pending,users]=await Promise.all([getDocs(query(collection(db,"users"),where("status","==","pending"))),getDocs(collection(db,"users"))]);pendingMembers=pending.docs.map(d=>({uid:d.id,...d.data()}));const p=pendingMembers;allMembers=users.docs.map(d=>({uid:d.id,...d.data()})).filter(member=>member.status==="approved");$("pending-count").textContent=p.length;await refreshPendingIndicators();renderRows("pending-list",p,"承認待ちの申請はありません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.realName||"本名未入力")} <span class="tag">@${safe(r.username)}</span></strong><div class="member-tags"><span class="tag">${safe(r.grade||"学年未設定")}</span><span class="tag">${safe(r.clubPosition||"役職未設定")}</span><span class="tag">${safe(r.mainTeam||"班未設定")}</span></div><small>掛け持ち：${safe(r.otherTeams||"なし")} · 仮登録</small></div><button class="muted-button admin-mode-control" data-approve="${safe(r.uid)}">確認・承認</button></div>`);renderRows("members-list",allMembers,"登録メンバーはまだいません。",r=>`<div class="list-row"><div class="list-main"><strong>${safe(r.realName||"未承認")} <span class="tag">${safe(r.role==="admin"?"システム管理者":"メンバー")}</span></strong><div class="member-tags"><span class="tag">${safe(r.grade||"学年未設定")}</span><span class="tag">${safe(r.clubPosition||"役職未設定")}</span><span class="tag">${safe(r.mainTeam||"班未設定")}</span>${isLeaderProfile(r)?`<span class="tag leader-role-tag">班長</span>`:""}</div><small>@${safe(r.username)} · ${safe(r.status)} · 掛け持ち：${safe(r.otherTeams||"なし")}</small></div><div class="member-actions">${r.uid!==currentProfile.uid? `<details class="action-menu admin-mode-control"><summary aria-label="部員の操作">…</summary><div class="action-menu-items"><button type="button" data-profile-edit="${safe(r.uid)}">タグ編集</button><button type="button" data-role="${safe(r.uid)}" data-next="${r.role==="admin"?"member":"admin"}">${r.role==="admin"?"管理者権限を解除":"管理者にする"}</button></div></details>`:"<span class='list-meta'>あなた</span>"}</div></div>`);document.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",()=>approveMember(b.dataset.approve)));document.querySelectorAll("[data-role]").forEach(b=>b.addEventListener("click",()=>changeRole(b.dataset.role,b.dataset.next)));document.querySelectorAll("[data-profile-edit]").forEach(b=>b.addEventListener("click",()=>openProfileEditor(b.dataset.profileEdit)));}catch(e){console.error(e);toast("管理データを取得できません。");}}
-async function approveMember(uid){const m=pendingMembers.find(x=>x.uid===uid);if(!m)return toast("申請情報が見つかりません。管理画面を再読み込みしてください。");let realName=(m.realName||"").trim();if(!realName){realName=prompt("旧形式の申請です。本名を入力してください。")?.trim()||"";if(!realName)return;}if(!confirm(`${realName}（@${m.username}）を承認しますか？`))return;try{await updateDoc(doc(db,"users",uid),{realName,status:"approved"});toast(realName+" さんを承認しました");loadAdmin();}catch(e){console.error(e);toast(errorText(e));}}
+async function approveMember(uid){const m=pendingMembers.find(x=>x.uid===uid);if(!m)return toast("申請情報が見つかりません。管理画面を再読み込みしてください。");let realName=(m.realName||"").trim();if(!realName){realName=prompt("旧形式の申請です。本名を入力してください。")?.trim()||"";if(!realName)return;}if(!confirm(`${realName}（@${m.username}）を承認しますか？`))return;try{await updateDoc(doc(db,"users",uid),{realName,status:"approved"});await syncMemberDirectory(uid,{...m,realName});toast(realName+" さんを承認しました");loadAdmin();}catch(e){console.error(e);toast(errorText(e));}}
 async function changeRole(uid,role){if(!confirm(role==="admin"?"この部員に管理者権限を付与しますか？":"この管理者を部員権限に戻しますか？"))return;try{await updateDoc(doc(db,"users",uid),{role});toast("権限を更新しました");loadAdmin();}catch(e){console.error(e);toast(errorText(e));}}
 
 function openProfileEditor(uid){const m=allMembers.find(x=>x.uid===uid)||(currentProfile?.uid===uid?currentProfile:null);if(!m)return;editingProfileUid=uid;$("edit-grade").value=m.grade||"未設定";$("edit-position").value=m.clubPosition||"部員";$("edit-main-team").value=m.mainTeam||"未設定";$("edit-other-teams").value=m.otherTeams||"";$("edit-is-leader").checked=m.isLeader===true||(m.isLeader===undefined&&!!m.leaderTeam);$("edit-is-leader-field").classList.toggle("hidden",currentProfile?.role!=="admin");show("profile-edit-view");}
 $("profile-edit-close").addEventListener("click",()=>{hide("profile-edit-view");editingProfileUid=null;});
 $("profile-edit-view").addEventListener("click",e=>{if(e.target.id==="profile-edit-view"){hide("profile-edit-view");editingProfileUid=null;}});
-$("profile-edit-form").addEventListener("submit",async e=>{e.preventDefault();if(!editingProfileUid||!(currentProfile?.role==="admin"||currentProfile?.uid===editingProfileUid))return;const values={grade:$("edit-grade").value,clubPosition:$("edit-position").value,mainTeam:$("edit-main-team").value,otherTeams:$("edit-other-teams").value.trim()};if(currentProfile.role==="admin")values.isLeader=$("edit-is-leader").checked;try{await updateDoc(doc(db,"users",editingProfileUid),values);const m=allMembers.find(x=>x.uid===editingProfileUid);if(m)Object.assign(m,values);if(editingProfileUid===currentProfile.uid)Object.assign(currentProfile,values);hide("profile-edit-view");editingProfileUid=null;toast("プロフィールを更新しました");renderMyProfile();if(currentProfile.role==="admin")loadAdmin();}catch(e){console.error(e);toast(errorText(e));}});
+$("profile-edit-form").addEventListener("submit",async e=>{e.preventDefault();if(!editingProfileUid||!(currentProfile?.role==="admin"||currentProfile?.uid===editingProfileUid))return;const values={grade:$("edit-grade").value,clubPosition:$("edit-position").value,mainTeam:$("edit-main-team").value,otherTeams:$("edit-other-teams").value.trim()};if(currentProfile.role==="admin")values.isLeader=$("edit-is-leader").checked;try{await updateDoc(doc(db,"users",editingProfileUid),values);const m=allMembers.find(x=>x.uid===editingProfileUid);if(m)Object.assign(m,values);if(editingProfileUid===currentProfile.uid)Object.assign(currentProfile,values);const directoryProfile=editingProfileUid===currentProfile.uid?currentProfile:{...(m||{}),...values};await syncMemberDirectory(editingProfileUid,directoryProfile);hide("profile-edit-view");editingProfileUid=null;toast("プロフィールを更新しました");renderMyProfile();if(currentProfile.role==="admin")loadAdmin();}catch(e){console.error(e);toast(errorText(e));}});
 // Personal profile and device-local preferences
 async function loadActivityForm(){const frame=$("activity-form-frame");if(!frame)return;frame.src="https://docs.google.com/forms/d/1_fkB2vGFbLaOuFqBZKS9yTSi2JKAU2_B_p9-Jvxf6LM/viewform?embedded=true";$("activity-form-link").href="https://docs.google.com/forms/d/1_fkB2vGFbLaOuFqBZKS9yTSi2JKAU2_B_p9-Jvxf6LM/viewform";$("activity-leader-label").textContent=currentProfile?.role==="admin"?"管理者として全班長向けフォームを表示中":`${currentProfile?.mainTeam||"班未設定"}の班長向けフォーム`;}
 function renderMyProfile(){
