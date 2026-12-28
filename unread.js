@@ -1,6 +1,6 @@
 import { collection, doc, getDoc, setDoc, onSnapshot, Timestamp, query, where } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
-let dbRef=null, profileRef=null, listeners=[], panelCursors={};
+let dbRef=null, profileRef=null, panelListeners={}, panelCursors={};
 const panelFields={attendance:"updatedAt",results:"createdAt",schedule:"createdAt"};
 const badgeFor=(panel,count)=>{
   const tab=document.querySelector(`.tab[data-panel="${panel}"]`);
@@ -35,7 +35,7 @@ function startPanelListener(panel,field){
     }).length;
     badgeFor(panel,count);
   },err=>console.warn("Unread listener:",panel,err));
-  listeners.push(stop);
+  panelListeners[panel]=stop;
 }
 export async function markPanelRead(panel){
   if(!dbRef||!profileRef||!panelFields[panel])return;
@@ -47,7 +47,7 @@ export async function markPanelRead(panel){
   window.dispatchEvent(new CustomEvent("jpcc-panel-read",{detail:{panel,cursor:now}}));
 }
 export function initUnread(db,profile){
-  listeners.forEach(stop=>stop());listeners=[];
+  Object.values(panelListeners).forEach(stop=>stop());panelListeners={};
   dbRef=db;profileRef=profile;panelCursors={};
   for(const [panel,field] of Object.entries(panelFields)){
     (async()=>{
@@ -64,11 +64,8 @@ export function initUnread(db,profile){
       const field=panelFields[panel];
       if(!field||!dbRef||!profileRef||!cursor)return;
       panelCursors[panel]=cursor;
-      listeners.forEach(stop=>stop());
-      listeners=[];
-      for(const [key,name] of Object.entries(panelFields)){
-        if(panelCursors[key])startPanelListener(key,name);
-      }
+      panelListeners[panel]?.();
+      startPanelListener(panel,field);
     };
     window.addEventListener("jpcc-panel-read",initUnread.readHandler);
   }
