@@ -106,6 +106,21 @@ function localDateValue(date=new Date()){
 }
 $("attendance-date").value=localDateValue();
 $("attendance-date").addEventListener("change",loadAttendance);
+// 日付をまたいでページを開き直したとき、ページ全体の再読み込みなしで今日の出欠に切り替える。
+function syncAttendanceDateOnReturn(){
+  const today=localDateValue();
+  const dateInput=$("attendance-date");
+  if(!dateInput||dateInput.value===today)return;
+  dateInput.value=today;
+  $("today-label").textContent=new Intl.DateTimeFormat("ja-JP",{dateStyle:"long"}).format(new Date());
+  if(currentProfile?.status==="approved"&&document.querySelector('.tab.active')?.dataset.panel==="attendance"){
+    loadAttendance();
+  }
+}
+window.addEventListener("focus",syncAttendanceDateOnReturn);
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible")syncAttendanceDateOnReturn();
+});
 $("attendance-grade-tabs").addEventListener("click",e=>{
   const button=e.target.closest("[data-attendance-grade]");
   if(!button)return;
